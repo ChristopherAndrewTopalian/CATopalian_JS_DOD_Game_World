@@ -1,0 +1,1935 @@
+<!-- Dedicated to God the Father -->
+<!-- All Rights Reserved Christopher Andrew Topalian Copyright 2000-2026 -->
+<!-- https://github.com/ChristopherTopalian -->
+<!-- https://github.com/ChristopherAndrewTopalian -->
+<!-- CATopalian_JS_DOD_Game_World.html -->
+
+<!-- VSCODE Shortcuts -->
+<!-- Control + K, then Control + 0 to collapse every section -->
+
+<!-- Control + K, then Control + J to expand every section -->
+
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+<title> CATopalian JS DOD Game World </title>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+
+<link rel = "icon" href = "src/textures/icons/001.png" type = "image/png">
+
+<style>
+
+body
+{
+    background-color: rgb(30, 30, 30);
+    color: rgb(255, 255, 255);
+    overflow: hidden;
+    margin: 0;
+    background-image: url('src/textures/bg/sky_002.jpg');
+    background-size: auto 100vh;
+    animation: driftClouds 150s linear infinite;
+}
+
+button
+{
+    background-color: black;
+    border: 1px solid rgb(100, 100, 100);
+    border-radius: 8px;
+    color: rgb(100, 100, 100);
+    margin: 2px;
+    padding: 2px 5px;
+    cursor: pointer;
+}
+
+button:hover
+{
+    border-color: aqua;
+}
+
+button:active
+{
+    color: rgb(255, 0, 255);
+}
+
+@keyframes driftClouds
+{
+    from
+    {
+        background-position: 0px 0px;
+    }
+    to
+    {
+        background-position: -100vh 0px;
+    }
+}
+
+</style>
+
+<script>
+
+// ===
+// SHORTCUTS
+// ===
+
+function ge(whichId)
+{
+    return document.getElementById(whichId);
+}
+
+function ce(whichType)
+{
+    return document.createElement(whichType);
+}
+
+function ba(whichElement)
+{
+    return document.body.append(whichElement);
+}
+
+function fibn(whichArray, whichName)
+{
+    for (let i = 0; i < whichArray.length; i++)
+    {
+        if (whichArray[i].name === whichName)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+function fi(whichName)
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        if (world[i].name === whichName)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// ===
+// WORLD VARIABLES (Single Source of Truth)
+// ===
+
+let world = [];
+
+let activePlayerName = 'Teri';
+
+let groundY = 400;
+
+let worldWidth = 7000;
+
+let camera = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    zoom: 1.0,
+    targetZoom: 2.2,
+    zoomIndex: 4,
+    mode: 'follow' // 'follow' or 'stationary'
+};
+
+let zoomPresets = [
+    { label: '6.00x', value: 6.0 },
+    { label: '5.00x', value: 5.0 },
+    { label: '4.00x', value: 4.0 },
+    { label: '3.00x', value: 3.0 },
+    { label: '2.50x', value: 2.5 },
+    { label: '2.00x', value: 2.0 },
+    { label: '1.50x', value: 1.5 },
+    { label: '1.00x', value: 1.0 },
+    { label: '0.65x', value: 0.65 },
+    { label: '0.40x', value: 0.40 }
+];
+
+let engineState = {
+    isDragging: false
+};
+
+// ===
+// TEXTURES
+// ===
+
+let joan_textures = [
+'src/textures/people/joan/joan_001.webp',
+'src/textures/people/joan/joan_002.webp',
+'src/textures/people/joan/joan_003.webp',
+];
+
+let teri_textures = [
+'src/textures/people/teri/teri_001.png',
+'src/textures/people/teri/teri_002.png',
+'src/textures/people/teri/teri_003.png',
+'src/textures/people/teri/teri_004.png',
+];
+
+let brie_textures = [
+'src/textures/people/brie/brie_001.png',
+'src/textures/people/brie/brie_002.png',
+'src/textures/people/brie/brie_003.png',
+'src/textures/people/brie/brie_004.png',
+'src/textures/people/brie/brie_005.png',
+];
+
+// ===
+// VOICES
+// ===
+
+const voice_001 = new Audio('src/voices/voice_001.mp3');
+
+const voice_002 = new Audio('src/voices/voice_002.mp3');
+
+//----//
+
+// ===
+// MUSIC SYSTEM
+// ===
+
+// Create a new Audio object
+const bgm = new Audio('src/songs/Where_The_Map_Ends.mp3');
+
+// Set loop to true so the track repeats continuously
+bgm.loop = true;
+
+// Set a reasonable volume (0.0 to 1.0)
+bgm.volume = 0.03;
+
+// Function to start music safely after a user gesture
+function startBackgroundMusic()
+{
+    if (bgm.paused)
+    {
+        bgm.play().catch(error => {
+            console.log("Audio playback failed:", error);
+        });
+    }
+}
+
+// Trigger playback on the first user interaction (e.g., keypress or click)
+window.addEventListener('keydown', startBackgroundMusic, { once: true });
+
+window.addEventListener('click', startBackgroundMusic, { once: true });
+
+// Pause or reset when game state changes
+function pauseMusic() {
+    bgm.pause();
+}
+
+function restartMusic() {
+    bgm.pause();
+    bgm.currentTime = 0;
+    bgm.play();
+}
+
+//----//
+
+// ===
+// TEXTURE SETTER (Single Source of Truth)
+// ===
+function setEntityTexture(whichName, whichTexture, whichWidth, whichHeight)
+{
+    let index = fibn(world, whichName);
+
+    if (index === -1)
+    {
+        return;
+    }
+
+    let entity = world[index];
+    entity.texture = whichTexture;
+
+    // if new dimensions are passed, keep the character's feet planted on the ground
+    if (whichWidth && whichHeight)
+    {
+        let heightDifference = entity.height - whichHeight;
+        entity.y += heightDifference;
+        entity.width = whichWidth;
+        entity.height = whichHeight;
+    }
+}
+
+//----//
+
+// ===
+// ANIMATION SYSTEM
+// ===
+
+function animationSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (!entity.anim || entity.anim.isPlaying === false)
+        {
+            continue;
+        }
+
+        let frames = entity.anim.frames;
+
+        if (!frames || frames.length === 0)
+        {
+            continue;
+        }
+
+        entity.anim.tick += 1;
+
+        // Advance to the next frame every 'frameDelay' game ticks (e.g., 8 ticks = ~7.5 FPS animation)
+        if (entity.anim.tick >= entity.anim.frameDelay)
+        {
+            entity.anim.tick = 0;
+            entity.anim.frameIndex = (entity.anim.frameIndex + 1) % frames.length;
+
+            let currentFrame = frames[entity.anim.frameIndex];
+
+            // Format A: Plain array of image path strings
+            if (typeof currentFrame === 'string')
+            {
+                entity.texture = currentFrame;
+            }
+            // Format B: Future array of objects { texture, width, height }
+            else if (typeof currentFrame === 'object')
+            {
+                entity.texture = currentFrame.texture;
+
+                if (currentFrame.width)
+                {
+                    entity.width = currentFrame.width;
+                }
+
+                if (currentFrame.height && currentFrame.height !== entity.height)
+                {
+                    // Keep feet anchored to the floor when frame height changes
+                    entity.y += (entity.height - currentFrame.height);
+                    entity.height = currentFrame.height;
+                }
+            }
+        }
+    }
+}
+
+function preloadTextures(whichArray)
+{
+    for (let i = 0; i < whichArray.length; i++)
+    {
+        let img = new Image();
+        let item = whichArray[i];
+
+        if (typeof item === 'string')
+        {
+            img.src = item;
+        }
+        else if (typeof item === 'object' && item.texture)
+        {
+            img.src = item.texture;
+        }
+    }
+}
+
+function getActivePlayer()
+{
+    let playerIndex = fibn(world, activePlayerName);
+
+    if (playerIndex === -1)
+    {
+        return null;
+    }
+
+    return world[playerIndex];
+}
+
+//-------------//
+
+// ===
+// SOUND
+// ===
+
+function playSound(whichSound)
+{
+    // Reset track to start so it can overlap if clicked rapidly
+    whichSound.volume = 0.15;
+    whichSound.currentTime = 0; 
+    whichSound.play();
+}
+
+// sound.js
+
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playTone(frequency, duration, waveType, volume, detune, attackTime, releaseTime, panValue)
+{
+    let oscillator = audioCtx.createOscillator();
+    oscillator.type = waveType;
+    oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+    oscillator.detune.setValueAtTime(detune, audioCtx.currentTime);
+
+    let gainNode = audioCtx.createGain();
+    let pannerNode = audioCtx.createStereoPanner();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(pannerNode);
+    pannerNode.connect(audioCtx.destination);
+
+    let durationInSeconds = duration / 1000;
+
+    // THE ENVELOPE (Attack, Sustain, Release)
+    gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + attackTime);
+    gainNode.gain.setValueAtTime(volume, audioCtx.currentTime + durationInSeconds - releaseTime);
+    gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + durationInSeconds);
+
+    pannerNode.pan.setValueAtTime(panValue, audioCtx.currentTime);
+
+    oscillator.start(audioCtx.currentTime);
+    oscillator.stop(audioCtx.currentTime + durationInSeconds);
+}
+
+function clickSound()
+{
+    playTone(
+        500,     // frequency
+        100,     // duration
+        'sine',  // waveType
+        0.01,    // volume
+        0,       // detune
+        0.01,    // attackTime
+        0.1,     // releaseTime
+        0.0      // panValue -0.5 is left
+    );
+}
+
+function hoverSound()
+{
+    playTone(
+        100,     // frequency
+        100,     // duration
+        'sine',  // waveType
+        0.02,    // volume
+        0,       // detune
+        0.01,    // attackTime
+        0.01,    // releaseTime
+        0.0      // panValue -0.5 is left
+    );
+}
+
+/*
+function jumpSound()
+{
+    playTone(
+        150,     // frequency
+        100,     // duration
+        'saw',  // waveType
+        0.05,    // volume
+        0,       // detune
+        0.001,    // attackTime
+        0.001,     // releaseTime
+        0.0      // panValue -0.5 is left
+    );
+}
+*/
+
+function jumpSound()
+{
+    if (audioCtx.state === 'suspended')
+    {
+        audioCtx.resume();
+    }
+
+    let now = audioCtx.currentTime;
+    let oscillator = audioCtx.createOscillator();
+    let gainNode = audioCtx.createGain();
+
+    // 'square' gives a classic 8-bit NES Mario sound; 'triangle' is softer and smoother
+    oscillator.type = 'square';
+    oscillator.frequency.setValueAtTime(220, now);
+    oscillator.frequency.exponentialRampToValueAtTime(580, now + 0.14);
+
+    gainNode.gain.setValueAtTime(0.02, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start(now);
+    oscillator.stop(now + 0.16);
+}
+
+//-----//
+
+let stepToggle = false;
+let stepTick = 0;
+
+function stepSound()
+{
+    if (audioCtx.state === 'suspended')
+    {
+        audioCtx.resume();
+    }
+
+    // Alternate slightly in pitch so left and right steps sound natural instead of robotic
+    let pitch = stepToggle ? 85 : 102;
+    stepToggle = !stepToggle;
+
+    playTone(
+        pitch,    // frequency (low soft thud)
+        60,       // duration in ms
+        'triangle', // softer than 'square', warmer than 'sine'
+        0.03,     // volume
+        0,        // detune
+        0.005,    // attackTime
+        0.04,     // releaseTime
+        0.0       // panValue
+    );
+}
+
+function footstepSystem()
+{
+    let player = getActivePlayer();
+
+    if (!player || player.isBeingDragged === true)
+    {
+        return;
+    }
+
+    if (player.isGrounded === true && Math.abs(player.vx) > 0.6)
+    {
+        stepTick += 1;
+
+        // Play one step every 16 frames (~3.7 steps per second at 60 FPS)
+        if (stepTick >= 16)
+        {
+            stepTick = 0;
+            stepSound();
+        }
+    }
+    else
+    {
+        // Prime the timer so the first step triggers promptly when starting to walk
+        stepTick = 12;
+    }
+}
+
+//-------------//
+
+// === 
+// MOUSE
+// ===
+
+// makeElementDraggable.js (Adapted for Array of Objects + GPU translate3d + Camera Zoom)
+
+function createMouseDownHandler(element, worldEntry, dragState)
+{
+    return function(e)
+    {
+        // Let clicks inside a textarea/input behave normally instead of starting a drag
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
+        {
+            return;
+        }
+
+        engineState.isDragging = true;
+        worldEntry.isBeingDragged = true;
+        worldEntry.vx = 0;
+        worldEntry.vy = 0;
+
+        element.style.cursor = 'grabbing';
+
+        e.preventDefault();
+
+        dragState.lastMouseX = e.clientX;
+        dragState.lastMouseY = e.clientY;
+
+        function mouseMoveHandler(e)
+        {
+            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
+            {
+                return;
+            }
+
+            e.preventDefault();
+
+            // Divide screen mouse delta by camera.zoom so dragging stays 1:1 at every zoom level
+            let deltaX = (e.clientX - dragState.lastMouseX) / camera.zoom;
+            let deltaY = (e.clientY - dragState.lastMouseY) / camera.zoom;
+
+            dragState.lastMouseX = e.clientX;
+            dragState.lastMouseY = e.clientY;
+
+            // world updates first, it is the single source of truth
+            worldEntry.x += deltaX;
+            worldEntry.y += deltaY;
+
+            // DOM reflects world coordinates via GPU translate3d
+            element.style.transform = 'translate3d(' + worldEntry.x + 'px, ' + worldEntry.y + 'px, 0)';
+        }
+
+        function mouseUpHandler()
+        {
+            document.removeEventListener('mousemove', mouseMoveHandler);
+            document.removeEventListener('mouseup', mouseUpHandler);
+
+            engineState.isDragging = false;
+            worldEntry.isBeingDragged = false;
+            element.style.cursor = 'grab';
+        }
+
+        document.addEventListener('mousemove', mouseMoveHandler);
+        document.addEventListener('mouseup', mouseUpHandler);
+    };
+}
+
+function makeElementDraggable(element, worldEntry)
+{
+    let dragState = { lastMouseX: 0, lastMouseY: 0 };
+
+    element.style.cursor = 'grab';
+
+    element.addEventListener('mousedown', createMouseDownHandler(element, worldEntry, dragState));
+}
+
+//----//
+
+// ===
+// CONTROLS
+// ===
+
+let keys = {
+    w: false,
+    a: false,
+    s: false,
+    d: false,
+    space: false
+};
+
+window.addEventListener('keydown', function(e)
+{
+    if (e.key === 'w' || e.key === 'W')
+    {
+        keys.w = true;
+    }
+    if (e.key === 'a' || e.key === 'A')
+    {
+        keys.a = true;
+    }
+    if (e.key === 's' || e.key === 'S')
+    {
+        keys.s = true;
+    }
+    if (e.key === 'd' || e.key === 'D')
+    {
+        keys.d = true;
+    }
+    if (e.key === ' ')
+    {
+        keys.space = true;
+        //playSound(voice_001);
+    }
+
+    if (e.key === '=' || e.key === '+')
+    {
+        zoomInCamera();
+    }
+    if (e.key === '-' || e.key === '_')
+    {
+        zoomOutCamera();
+    }
+
+    if (e.key === 'c' || e.key === 'C')
+    {
+        toggleCameraMode();
+    }
+    if (e.key === 'z' || e.key === 'Z')
+    {
+        cycleCameraZoom();
+    }
+});
+
+window.addEventListener('keyup', function(e)
+{
+    if (e.key === 'w' || e.key === 'W')
+    {
+        keys.w = false;
+    }
+    if (e.key === 'a' || e.key === 'A')
+    {
+        keys.a = false;
+    }
+    if (e.key === 's' || e.key === 'S')
+    {
+        keys.s = false;
+    }
+    if (e.key === 'd' || e.key === 'D')
+    {
+        keys.d = false;
+    }
+    if (e.key === ' ')
+    {
+        keys.space = false;
+    }
+});
+
+//----//
+
+// ===
+// ENTITY ELEMENT CREATION
+// ===
+
+function createEntityVisual(data)
+{
+    let visual;
+
+    if (data.videoSrc)
+    {
+        visual = ce('video');
+        visual.src = data.videoSrc;
+        visual.autoplay = true;
+        visual.loop = true;
+        visual.muted = false;
+        visual.playsInline = true;
+        visual.volume = 0.03;
+        visual.style.objectFit = 'cover';
+    }
+    else
+    {
+        visual = ce('div');
+    }
+
+    visual.id = data.id;
+    visual.draggable = false; // Prevents browser native ghost-drag on videos/images
+    visual.style.userSelect = 'none';
+    visual.style.position = 'absolute';
+    visual.style.width = data.width + 'px';
+    visual.style.height = data.height + 'px';
+    visual.style.zIndex = data.zIndex || 4;
+    visual.title = data.name;
+
+    if (!data.videoSrc)
+    {
+        if (data.texture)
+        {
+            visual.style.backgroundImage = "url('" + data.texture + "')";
+            visual.style.backgroundSize = 'contain';
+            visual.style.backgroundRepeat = 'no-repeat';
+            visual.style.backgroundPosition = 'center bottom';
+            visual.width = data.width + 'px';
+        }
+        else
+        {
+            visual.style.backgroundColor = data.bgcolor;
+        }
+    }
+    else if (data.bgcolor)
+    {
+        visual.style.backgroundColor = data.bgcolor;
+    }
+
+    visual.style.padding = '0px';
+    visual.style.margin = '0px';
+    visual.style.color = 'black';
+    visual.style.textAlign = 'center';
+    visual.style.lineHeight = data.height + 'px';
+    visual.style.left = '0px';
+    visual.style.top = '0px';
+    visual.style.willChange = 'transform';
+
+    ge('gameBoard').append(visual);
+
+    data.element = visual;
+    return visual;
+}
+
+function spawnData(dataObject)
+{
+    world.push(dataObject);
+
+    let visual = createEntityVisual(dataObject);
+
+    if (!dataObject.isBullet)
+    {
+        // Bind directly to dataObject so duplicate names never cross-wire
+        makeElementDraggable(visual, dataObject);
+    }
+
+    return dataObject;
+}
+
+//----//
+
+// ===
+// GAMEPLAY SYSTEMS
+// ===
+
+function playerInputSystem()
+{
+    let player = getActivePlayer();
+
+    if (!player || player.isBeingDragged === true)
+    {
+        return;
+    }
+
+    let accel = 0.3;
+
+    if (keys.a)
+    {
+        player.vx -= accel;
+    }
+    if (keys.d)
+    {
+        player.vx += accel;
+    }
+
+    /*
+    if (keys.w && player.isGrounded === true)
+    {
+        player.vy = player.jumpForce;
+        player.isGrounded = false;
+    }
+        */
+    if (keys.w && player.isGrounded === true)
+    {
+        player.vy = player.jumpForce;
+        player.isGrounded = false;
+        jumpSound();
+    }
+
+    if (!keys.w && player.vy < -5)
+    {
+        player.vy *= 0.5;
+    }
+
+    if (!player.lastShot)
+    {
+        player.lastShot = 0;
+    }
+
+    if (keys.space && Date.now() - player.lastShot > 150)
+    {
+        player.lastShot = Date.now();
+        let bulletId = 'bullet_' + Date.now();
+
+        let bulletData = {
+            name: bulletId,
+            id: bulletId,
+            width: 10,
+            height: 10,
+            bgcolor: 'white',
+            texture: '',
+            x: player.x + player.width,
+            y: player.y + 10,
+            vx: 8,
+            vy: 0,
+            shields: 1,
+            energy: 1,
+            emotion: 'neutral',
+            contacts: 0,
+            isBullet: true,
+            isStatic: false,
+            isBeingDragged: false,
+            life: 120
+        };
+
+        spawnData(bulletData);
+    }
+}
+
+function droneFlightPatternSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (!entity.si || entity.isBeingDragged === true)
+        {
+            continue;
+        }
+
+        entity.si.tick++;
+
+        if (entity.si.type === 'square')
+        {
+            let phase = Math.floor(entity.si.tick / 60) % 4;
+
+            if (phase === 0)
+            {
+                entity.vx = 2;
+                entity.vy = 0;
+            }
+            else if (phase === 1)
+            {
+                entity.vx = 0;
+                entity.vy = 2;
+            }
+            else if (phase === 2)
+            {
+                entity.vx = -2;
+                entity.vy = 0;
+            }
+            else if (phase === 3)
+            {
+                entity.vx = 0;
+                entity.vy = -2;
+            }
+        }
+        else if (entity.si.type === 'circle')
+        {
+            let speed = 2;
+            let time = entity.si.tick * 0.05;
+            entity.vx = Math.cos(time) * speed;
+            entity.vy = Math.sin(time) * speed;
+        }
+        else if (entity.si.type === 'triangle')
+        {
+            let phase = Math.floor(entity.si.tick / 60) % 3;
+
+            if (phase === 0)
+            {
+                entity.vx = 2;
+                entity.vy = -2;
+            }
+            else if (phase === 1)
+            {
+                entity.vx = 2;
+                entity.vy = 2;
+            }
+            else if (phase === 2)
+            {
+                entity.vx = -4;
+                entity.vy = 0;
+            }
+        }
+    }
+}
+
+function lifecycleSystem()
+{
+    for (let i = world.length - 1; i >= 0; i--)
+    {
+        let entity = world[i];
+
+        if (entity.isBullet)
+        {
+            entity.life--;
+
+            if (entity.life <= 0)
+            {
+                entity.element.remove();
+                world.splice(i, 1);
+            }
+        }
+    }
+}
+
+function movementSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        if (world[i].isStatic === true || world[i].isBeingDragged === true)
+        {
+            continue;
+        }
+
+        world[i].x += world[i].vx;
+        world[i].y += world[i].vy;
+    }
+}
+
+function gravitySystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (entity.hasGravity === true && entity.isBeingDragged !== true)
+        {
+            entity.vy += entity.gravity;
+
+            if (entity.vy > 15)
+            {
+                entity.vy = 15;
+            }
+        }
+    }
+}
+
+function frictionSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (entity.isStatic === true || entity.isBullet === true || entity.isBeingDragged === true || entity.si)
+        {
+            continue;
+        }
+
+        if (entity.hasGravity === true)
+        {
+            let drag = (entity.friction !== undefined) ? entity.friction : 0.82;
+            entity.vx *= drag;
+
+            // Snap tiny velocity to 0 so entities stop completely instead of creeping forever
+            if (Math.abs(entity.vx) < 0.05)
+            {
+                entity.vx = 0;
+            }
+        }
+    }
+}
+
+function groundCollisionSystem(floorY)
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (entity.hasGravity === true && entity.isBeingDragged !== true)
+        {
+            let entityBottom = entity.y + entity.height;
+
+            if (entityBottom >= floorY)
+            {
+                entity.y = floorY - entity.height;
+                entity.vy = 0;
+                entity.isGrounded = true;
+            }
+            else
+            {
+                entity.isGrounded = false;
+            }
+        }
+    }
+}
+
+function collisionSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        for (let j = i + 1; j < world.length; j++)
+        {
+            let e1 = world[i];
+            let e2 = world[j];
+
+            // Skip background scenery and non-physical props
+            if (e1.hasCollision === false || e2.hasCollision === false)
+            {
+                continue;
+            }
+
+            if (e1.isStatic === true && e2.isStatic === true)
+            {
+                continue;
+            }
+
+            if (e1.isBeingDragged === true || e2.isBeingDragged === true)
+            {
+                continue;
+            }
+
+            let padX1 = e1.hitboxPadX || 0;
+            let padY1 = e1.hitboxPadY || 0;
+            let padX2 = e2.hitboxPadX || 0;
+            let padY2 = e2.hitboxPadY || 0;
+
+            let left1 = e1.x + padX1;
+            let right1 = e1.x + e1.width - padX1;
+            let top1 = e1.y + padY1;
+            let bottom1 = e1.y + e1.height - padY1;
+
+            let left2 = e2.x + padX2;
+            let right2 = e2.x + e2.width - padX2;
+            let top2 = e2.y + padY2;
+            let bottom2 = e2.y + e2.height - padY2;
+
+            let isColliding = (
+                left1 < right2 &&
+                right1 > left2 &&
+                top1 < bottom2 &&
+                bottom1 > top2
+            );
+
+            if (isColliding)
+            {
+                let hitWidth1 = right1 - left1;
+                let hitHeight1 = bottom1 - top1;
+                let hitWidth2 = right2 - left2;
+                let hitHeight2 = bottom2 - top2;
+
+                let center1X = left1 + (hitWidth1 / 2);
+                let center1Y = top1 + (hitHeight1 / 2);
+
+                let center2X = left2 + (hitWidth2 / 2);
+                let center2Y = top2 + (hitHeight2 / 2);
+
+                let diffX = center1X - center2X;
+                let diffY = center1Y - center2Y;
+
+                let overlapX = (hitWidth1 / 2 + hitWidth2 / 2) - Math.abs(diffX);
+                let overlapY = (hitHeight1 / 2 + hitHeight2 / 2) - Math.abs(diffY);
+
+                e1.contacts += 1;
+                e2.contacts += 1;
+
+                if (overlapX < overlapY)
+                {
+                    if (e1.isStatic === true)
+                    {
+                        if (diffX > 0)
+                        {
+                            e2.x -= overlapX;
+                            if (e2.vx > 0) e2.vx = 0;
+                        }
+                        else
+                        {
+                            e2.x += overlapX;
+                            if (e2.vx < 0) e2.vx = 0;
+                        }
+                    }
+                    else if (e2.isStatic === true)
+                    {
+                        if (diffX > 0)
+                        {
+                            e1.x += overlapX;
+                            if (e1.vx < 0) e1.vx = 0;
+                        }
+                        else
+                        {
+                            e1.x -= overlapX;
+                            if (e1.vx > 0) e1.vx = 0;
+                        }
+                    }
+                    else
+                    {
+                        if (diffX > 0)
+                        {
+                            e1.x += overlapX / 2;
+                            e2.x -= overlapX / 2;
+                        }
+                        else
+                        {
+                            e1.x -= overlapX / 2;
+                            e2.x += overlapX / 2;
+                        }
+
+                        let movingTowardX = (diffX > 0 && e1.vx < e2.vx) || (diffX < 0 && e1.vx > e2.vx);
+
+                        if (movingTowardX)
+                        {
+                            let tempVx = e1.vx;
+                            e1.vx = e2.vx;
+                            e2.vx = tempVx;
+                        }
+                    }
+                }
+                else
+                {
+                    if (e1.isStatic === true)
+                    {
+                        if (diffY > 0)
+                        {
+                            e2.y -= overlapY;
+                            if (e2.vy > 0)
+                            {
+                                e2.vy = 0;
+                                e2.isGrounded = true;
+                            }
+                        }
+                        else
+                        {
+                            e2.y += overlapY;
+                            if (e2.vy < 0) e2.vy = 0;
+                        }
+                    }
+                    else if (e2.isStatic === true)
+                    {
+                        if (diffY > 0)
+                        {
+                            e1.y += overlapY;
+                            if (e1.vy < 0) e1.vy = 0;
+                        }
+                        else
+                        {
+                            e1.y -= overlapY;
+                            if (e1.vy > 0)
+                            {
+                                e1.vy = 0;
+                                e1.isGrounded = true;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (diffY > 0)
+                        {
+                            e1.y += overlapY / 2;
+                            e2.y -= overlapY / 2;
+                        }
+                        else
+                        {
+                            e1.y -= overlapY / 2;
+                            e2.y += overlapY / 2;
+                        }
+
+                        let movingTowardY = (diffY > 0 && e1.vy < e2.vy) || (diffY < 0 && e1.vy > e2.vy);
+
+                        if (movingTowardY)
+                        {
+                            let tempVy = e1.vy;
+                            e1.vy = e2.vy;
+                            e2.vy = tempVy;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+function boundarySystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let element = world[i];
+
+        if (element.isStatic === true)
+        {
+            continue;
+        }
+
+        if (element.x < 0)
+        {
+            element.x = 0;
+            element.vx = 0;
+        }
+        else if (element.x + element.width > worldWidth)
+        {
+            element.x = worldWidth - element.width;
+            element.vx = 0;
+        }
+
+        if (element.y < 0)
+        {
+            element.y = 0;
+            element.vy = 0;
+        }
+    }
+}
+
+//----//
+
+// ===
+// CAMERA & ZOOM SYSTEM (2.5D Multi-Level Perspective)
+// ===
+
+function computeCameraTargetForPlayer(whichPlayer, whichZoom)
+{
+    let centerX = whichPlayer.x + (whichPlayer.width / 2);
+    let centerY = whichPlayer.y + (whichPlayer.height / 2);
+
+    let targetX = (centerX * whichZoom) - (window.innerWidth / 2);
+    let targetY = (centerY * whichZoom) - (window.innerHeight * 0.55);
+
+    let maxCamX = (worldWidth * whichZoom) - window.innerWidth;
+
+    if (maxCamX < 0)
+    {
+        maxCamX = 0;
+    }
+    if (targetX < 0)
+    {
+        targetX = 0;
+    }
+    if (targetX > maxCamX)
+    {
+        targetX = maxCamX;
+    }
+
+    let worldBottom = groundY + 35;
+    let floorCamY = (worldBottom * whichZoom) - window.innerHeight;
+
+    if (targetY > floorCamY)
+    {
+        targetY = floorCamY;
+    }
+
+    return { x: targetX, y: targetY };
+}
+
+function toggleCameraMode()
+{
+    let btn = ge('cameraToggleBtn');
+
+    if (camera.mode === 'follow')
+    {
+        camera.mode = 'stationary';
+
+        let player = getActivePlayer();
+
+        if (player)
+        {
+            let locked = computeCameraTargetForPlayer(player, camera.targetZoom);
+            camera.targetX = locked.x;
+            camera.targetY = locked.y;
+        }
+
+        if (btn)
+        {
+            btn.textContent = 'Camera: Stationary [C]';
+        }
+    }
+    else
+    {
+        camera.mode = 'follow';
+
+        if (btn)
+        {
+            btn.textContent = 'Camera: Follow [C]';
+        }
+    }
+}
+
+function cycleCameraZoom()
+{
+    camera.zoomIndex = (camera.zoomIndex + 1) % zoomPresets.length;
+
+    let preset = zoomPresets[camera.zoomIndex];
+
+    camera.targetZoom = preset.value;
+
+    if (camera.mode === 'stationary')
+    {
+        let player = getActivePlayer();
+
+        if (player)
+        {
+            let locked = computeCameraTargetForPlayer(player, camera.targetZoom);
+            camera.targetX = locked.x;
+            camera.targetY = locked.y;
+        }
+    }
+
+    let zoomBtn = ge('cameraZoomBtn');
+
+    if (zoomBtn)
+    {
+        zoomBtn.textContent = 'Zoom: ' + preset.label;
+    }
+}
+
+function cameraSystem()
+{
+    if (camera.mode === 'follow' && engineState.isDragging === false)
+    {
+        let player = getActivePlayer();
+
+        if (player)
+        {
+            let desired = computeCameraTargetForPlayer(player, camera.targetZoom);
+            camera.targetX = desired.x;
+            camera.targetY = desired.y;
+        }
+    }
+
+    camera.x += (camera.targetX - camera.x) * 0.1;
+    camera.y += (camera.targetY - camera.y) * 0.1;
+    camera.zoom += (camera.targetZoom - camera.zoom) * 0.1;
+
+    let renderCamX = Math.round(camera.x);
+    let renderCamY = Math.round(camera.y);
+
+    let board = ge('gameBoard');
+
+    if (board)
+    {
+        board.style.transform =
+            'translate3d(' + (-renderCamX) + 'px, ' + (-renderCamY) + 'px, 0px) ' +
+            'scale(' + camera.zoom.toFixed(4) + ')';
+    }
+
+    let ground = ge('ground');
+
+    if (ground)
+    {
+        let screenGroundY = (groundY * camera.zoom) - renderCamY;
+
+        let grassTop = Math.round(screenGroundY - (15 * camera.zoom));
+
+        let grassHeight = Math.max(50, window.innerHeight - grassTop);
+
+        ground.style.top = grassTop + 'px';
+        ground.style.height = grassHeight + 'px';
+        ground.style.backgroundSize = 'auto ' + Math.round(50 * camera.zoom) + 'px';
+        ground.style.backgroundPosition = (-renderCamX) + 'px 0px';
+    }
+}
+
+//----//
+
+// ===
+// INTERFACE & WORLD SETUP
+// ===
+
+function makeSfxMenu()
+{
+    let container = ce('div');
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.overflow = 'scroll';
+    container.style.height = '200px';
+    container.style.position = 'fixed';
+    container.style.left = '0px';
+    container.style.bottom = '0px';
+    container.style.zIndex = 100;
+    ba(container);
+
+    let voice001Btn = ce('button');
+    voice001Btn.textContent = 'Voice 001';
+    voice001Btn.onclick = function()
+    {
+        playSound(voice_001);
+    };
+    container.append(voice001Btn);
+
+    let voice002Btn = ce('button');
+    voice002Btn.textContent = 'Voice 002';
+    voice002Btn.onclick = function()
+    {
+        playSound(voice_002);
+    };
+    container.append(voice002Btn);
+}
+
+//----//
+
+function createCameraControls()
+{
+    let cameraContainer = ce('div');
+    cameraContainer.style.display = 'flex';
+    cameraContainer.style.flexDirection = 'row';
+    cameraContainer.style.alignItems = 'center';
+    cameraContainer.style.position = 'fixed';
+    cameraContainer.style.right = '0px';
+    cameraContainer.style.bottom = '0px';
+    cameraContainer.style.zIndex = 100;
+    ba(cameraContainer);
+
+    // Follow / Stationary Toggle Button
+    let modeBtn = ce('button');
+    modeBtn.id = 'cameraToggleBtn';
+    modeBtn.textContent = 'Camera: Follow [C]';
+    modeBtn.onmouseover = function()
+    {
+        hoverSound();
+    };
+    modeBtn.onclick = function()
+    {
+        clickSound();
+        toggleCameraMode();
+        modeBtn.blur();
+    };
+    cameraContainer.append(modeBtn);
+
+    // Zoom Out (-) Button
+    let zoomOutBtn = ce('button');
+    zoomOutBtn.id = 'zoomOutBtn';
+    zoomOutBtn.textContent = ' - ';
+    zoomOutBtn.title = 'Zoom Out [-]';
+    zoomOutBtn.onmouseover = function()
+    {
+        hoverSound();
+    };
+    zoomOutBtn.onclick = function()
+    {
+        clickSound();
+        zoomOutCamera();
+        zoomOutBtn.blur();
+    };
+    cameraContainer.append(zoomOutBtn);
+
+    // Current Zoom Readout Button (Clicking resets to Medium 1.0x)
+    let zoomCyleBtn = ce('button');
+    zoomCyleBtn.id = 'cameraZoomBtn';
+    zoomCyleBtn.textContent = 'Zoom: 1.0x';
+    zoomCyleBtn.title = 'Click to Reset Zoom to 1.0x';
+    zoomCyleBtn.onmouseover = function()
+    {
+        hoverSound();
+    };
+    zoomCyleBtn.onclick = function()
+    {
+        clickSound();
+        cycleCameraZoom();
+        //setCameraZoomIndex(4);
+        zoomCyleBtn.blur();
+    };
+    cameraContainer.append(zoomCyleBtn);
+
+    // Zoom In (+) Button
+    let zoomInBtn = ce('button');
+    zoomInBtn.id = 'zoomInBtn';
+    zoomInBtn.textContent = ' + ';
+    zoomInBtn.title = 'Zoom In [+]';
+    zoomInBtn.onmouseover = function()
+    {
+        hoverSound();
+    };
+    zoomInBtn.onclick = function()
+    {
+        clickSound();
+        zoomInCamera();
+        zoomInBtn.blur();
+    };
+    cameraContainer.append(zoomInBtn);
+}
+
+function setCameraZoomIndex(whichIndex)
+{
+    // Clamp between 0 (Ultra-Close-Up 3.0x) and the last preset (Far 0.65x)
+    if (whichIndex < 0)
+    {
+        whichIndex = 0;
+    }
+    if (whichIndex >= zoomPresets.length)
+    {
+        whichIndex = zoomPresets.length - 1;
+    }
+
+    camera.zoomIndex = whichIndex;
+
+    let preset = zoomPresets[camera.zoomIndex];
+
+    camera.targetZoom = preset.value;
+
+    // Re-center stationary tripod for the new zoom level if stationary
+    if (camera.mode === 'stationary')
+    {
+        let player = getActivePlayer();
+
+        if (player)
+        {
+            let locked = computeCameraTargetForPlayer(player, camera.targetZoom);
+            camera.targetX = locked.x;
+            camera.targetY = locked.y;
+        }
+    }
+
+    let zoomLabel = ge('cameraZoomBtn');
+
+    if (zoomLabel)
+    {
+        zoomLabel.textContent = 'Zoom: ' + preset.label;
+    }
+}
+
+function zoomInCamera()
+{
+    setCameraZoomIndex(camera.zoomIndex - 1);
+}
+
+function zoomOutCamera()
+{
+    setCameraZoomIndex(camera.zoomIndex + 1);
+}
+
+//----//
+
+// ===
+// VISUALS
+// ===
+
+function updateVisuals()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let data = world[i];
+
+        data.element.style.transform = 'translate3d(' + data.x + 'px, ' + data.y + 'px, 0)';
+
+        if (data.texture && data.texture !== data.lastTexture)
+        {
+            data.element.style.backgroundImage = "url('" + data.texture + "')";
+            data.lastTexture = data.texture;
+        }
+
+        if (data.width !== data.lastWidth)
+        {
+            data.element.style.width = data.width + 'px';
+            data.lastWidth = data.width;
+        }
+
+        if (data.height !== data.lastHeight)
+        {
+            data.element.style.height = data.height + 'px';
+            data.lastHeight = data.height;
+        }
+    }
+}
+
+function makePositionMenu()
+{
+    let container = ce('div');
+    container.style.display = 'flex';
+    container.style.flexDirection = 'row';
+    container.style.position = 'absolute';
+    container.style.left = '200px';
+    container.style.top = '0px';
+    container.style.zIndex = 100;
+    container.style.gap = '3px';
+    ba(container);
+
+    let teriPosDiv = ce('div');
+    teriPosDiv.textContent = 'Teri Position';
+    teriPosDiv.id = 'teriPosDiv';
+    container.append(teriPosDiv);
+
+    let collidingWithWho = ce('div');
+    collidingWithWho.textContent = 'Teri Collision';
+    collidingWithWho.id = 'collision_info';
+    container.append(collidingWithWho);
+}
+
+let teriPosTimer;
+
+function getTeriPos()
+{
+    let teri = fibn(world, 'Teri');
+
+    teriPosTimer = setInterval(function()
+    {
+        ge('teriPosDiv').textContent = world[teri].x.toFixed(2) + '\n' + world[teri].y.toFixed(2);
+
+        if (world[teri].x < 5000)
+        {
+            ge('collision_info').textContent = 'There is more to explore to the right';
+        }
+        else
+        {
+            ge('collision_info').textContent = 'You have reached the 5000 mark';
+        }
+    }, 1 * 1000);
+}
+
+function gameLoop()
+{
+    playerInputSystem();
+    footstepSystem();
+    droneFlightPatternSystem();
+    gravitySystem();
+    frictionSystem();
+    movementSystem();
+    groundCollisionSystem(groundY);
+    collisionSystem();
+    boundarySystem();
+    lifecycleSystem();
+    animationSystem();
+    updateVisuals();
+    cameraSystem();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function createGameBoard()
+{
+    let gameBoard = ce('div');
+    gameBoard.id = 'gameBoard';
+    gameBoard.style.position = 'absolute';
+    gameBoard.style.top = '0px';
+    gameBoard.style.left = '0px';
+    gameBoard.style.width = worldWidth + 'px';
+    gameBoard.style.height = '100vh';
+    gameBoard.style.transformOrigin = '0px 0px';
+    gameBoard.style.willChange = 'transform';
+    gameBoard.style.zIndex = 5;
+    ba(gameBoard);
+}
+
+function spawnEntity(name, x, y, width, height, bgcolor, texture)
+{
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 25,
+        hitboxPadY: 10,
+        zIndex: 4,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        friction: 0.82,
+        shields: 100,
+        energy: 100,
+        emotion: 'neutral',
+        contacts: 0,
+        isBullet: false,
+        isStatic: false,
+        hasCollision: true,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0.5,
+        hasGravity: true,
+        isGrounded: false,
+        jumpForce: -14
+    };
+    spawnData(data);
+}
+
+function spawnObstacle(name, x, y, width, height, bgcolor, texture)
+{
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: 4,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: true,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    spawnData(data);
+}
+
+function spawnScenery(name, x, y, width, height, bgcolor, texture, zIndex)
+{
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: zIndex || 2,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: false,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    spawnData(data);
+}
+
+function spawnVideo(name, x, y, width, videoSrc, zIndex)
+{
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        //height: height,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: zIndex || 1,
+        bgcolor: 'rgb(0, 0, 0)',
+        texture: '',
+        videoSrc: videoSrc,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: false,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    spawnData(data);
+}
+
+function createGround()
+{
+    let ground = ce('div');
+    ground.id = 'ground';
+    ground.style.width = '100%';
+    ground.style.height = '50px';
+    ground.style.position = 'fixed';
+    ground.style.left = '0px';
+    ground.style.top = (window.innerHeight - 50) + 'px';
+    ground.style.zIndex = 1;
+    ground.style.backgroundColor = 'rgb(20, 28, 16)';
+    ground.style.backgroundImage = "url('src/textures/ground/grass.webp')";
+    ground.style.backgroundRepeat = 'repeat-x';
+    ground.style.backgroundSize = 'auto 50px';
+    ba(ground);
+}
+
+function whenLoaded()
+{
+    groundY = window.innerHeight - 35;
+
+    createGameBoard();
+    createGround();
+    createCameraControls();
+
+    makeSfxMenu();
+    makePositionMenu();
+
+    // Obstacles
+    spawnObstacle('Crate01', 600, groundY - 80, 80, 20, 'rgb(139, 90, 43)', '');
+
+    spawnObstacle('Platform01', 900, groundY - 100, 180, 25, 'rgb(90, 90, 100)', '');
+
+    spawnObstacle('Crate02', 1400, groundY - 100, 100, 100, 'rgb(139, 90, 43)', '');
+
+    //----//
+
+    // Background Scenery (Non-Physical, Characters walk right in front of these)
+    spawnScenery('vacuum', 2100, groundY - 180, 120, 120, 'transparent', 'src/textures/vacuum/vacuum_001.gif', 1);
+    spawnScenery('monica_cleaning', 2330, groundY - 165, 120, 120, 'transparent', 'src/textures/vacuum/vacuum_002.gif', 1);
+    spawnScenery('joan_house', 2000, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
+
+    //----//
+
+    spawnScenery('monica_cleaning_small_vacuum', 2565, groundY - 161, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_004.gif', 1);
+    spawnScenery('random_vacuum', 2795, groundY - 160, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_003.gif', 1);
+    spawnScenery('teri_house', 2470, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
+
+    //----//
+
+    spawnScenery('brady_vacuum', 3066, groundY - 150, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_001.gif', 1);
+    spawnScenery('kitchen', 3300, groundY - 143, 90, 90, 'transparent', 'src/textures/vacuum/kitchen_001.gif', 1);
+    spawnScenery('debra_house', 2970, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
+
+    //----//
+
+    spawnVideo('VacuumVideo', 3670, groundY - 170, 280, 'src/textures/vacuum/vacuum_001.mp4', 1);
+    spawnScenery('room', 3600, groundY - 350, 370, 350, 'transparent', 'src/textures/house/room_001.webp', 2);
+
+    //----//
+
+    // ===
+    // CHARACTERS
+    // ===
+
+    // PRELOAD TEXTURES
+
+    preloadTextures(teri_textures);
+    preloadTextures(joan_textures);
+    preloadTextures(brie_textures);
+
+    //----//
+
+    // TERI
+
+    spawnEntity('Teri', 3150, 400, 80, 140, 'transparent', teri_textures[0]);
+
+    let teriIndex = fibn(world, 'Teri');
+
+    if (teriIndex !== -1)
+    {
+        world[teriIndex].anim = {
+            frames: teri_textures,
+            frameIndex: 0,
+            tick: 0,
+            frameDelay: 200, // Higher number = slower animation, lower number = faster
+            isPlaying: true
+        };
+    }
+
+    //----//
+
+    // JOAN
+
+    spawnEntity('Joan', 3200, 400, 70, 140, 'transparent', joan_textures[0]);
+
+    let joanIndex = fibn(world, 'Joan');
+
+    if (joanIndex !== -1)
+    {
+        world[joanIndex].anim = {
+            frames: joan_textures,
+            frameIndex: 0,
+            tick: 0,
+            frameDelay: 200, // Higher number = slower animation, lower number = faster
+            isPlaying: true
+        };
+    }
+
+    //----//
+
+    // BRIE
+
+    spawnEntity('Brie', 3300, 400, 80, 140, 'transparent', brie_textures[0]);
+
+    let brieIndex = fibn(world, 'Brie');
+
+    if (brieIndex !== -1)
+    {
+        world[brieIndex].anim = {
+            frames: brie_textures,
+            frameIndex: 0,
+            tick: 0,
+            frameDelay: 200, // Higher number = slower animation, lower number = faster
+            isPlaying: true
+        };
+    }
+
+    //----//
+
+    getTeriPos();
+
+    //world[fi('Brie')].element.style.outline = '1px solid red';
+
+    //----//
+
+    // Snap camera immediately to activePlayer on frame 1 so there is no initial slide from 0
+    let startPlayer = getActivePlayer();
+
+    if (startPlayer)
+    {
+        let startPos = computeCameraTargetForPlayer(startPlayer, camera.zoom);
+
+        camera.x = startPos.x;
+        camera.y = startPos.y;
+
+        camera.targetX = startPos.x;
+        camera.targetY = startPos.y;
+    }
+
+    gameLoop();
+}
+
+</script>
+
+</head>
+
+<body onload = "whenLoaded();">
+
+</body>
+
+</html>
+
