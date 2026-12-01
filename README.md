@@ -1,4 +1,4 @@
-# CATopalian JS DOD Game World
+# CATopalian JS DOD Game World v0.1.0
 A very easy JavaScript Game Engine that is based entirely on Data Oriented Design for excellent efficiency and ease of use.
 
 ---
