@@ -151,6 +151,8 @@ let engineState = {
     isDragging: false
 };
 
+//----//
+
 // ===
 // TEXTURES
 // ===
@@ -184,46 +186,415 @@ const voice_001 = new Audio('src/voices/voice_001.mp3');
 
 const voice_002 = new Audio('src/voices/voice_002.mp3');
 
+// ===
+// LEVEL DATA
+// ===
+
+let levelData =
+{
+    id: 'level_001',
+    name: 'Neighborhood Street',
+    musicId: 'dark_woods',
+    worldWidth: 7000,
+    activePlayer: 'Teri',
+    items: [
+        // Obstacles
+        {
+            type: 'obstacle',
+            name: 'Crate01',
+            x: 600,
+            offsetY: -80,
+            width: 80,
+            height: 20,
+            bgcolor: 'rgb(139, 90, 43)', texture: ''
+        },
+        {
+            type: 'obstacle',
+            name: 'Platform01',
+            x: 900,
+            offsetY: -100,
+            width: 180,
+            height: 25,
+            bgcolor: 'rgb(90, 90, 100)', texture: ''
+        },
+        {
+            type: 'obstacle',
+            name: 'Crate02',
+            x: 1400,
+            offsetY: -100,
+            width: 100,
+            height: 100,
+            bgcolor: 'rgb(139, 90, 43)', texture: ''
+        },
+
+        // House 1 (Joan)
+        {
+            type: 'scenery',
+            name: 'vacuum',
+            x: 2100,
+            offsetY: -180,
+            width: 120,
+            height: 120,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/vacuum_001.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'monica_cleaning',
+            x: 2330,
+            offsetY: -165,
+            width: 120,
+            height: 120,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/vacuum_002.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'joan_house',
+            x: 2000,
+            offsetY: -500,
+            width: 500,
+            height: 500,
+            bgcolor: 'transparent',
+            texture: 'src/textures/house/house_001_windows.webp',
+            zIndex: 2
+        },
+
+        // House 2 (Teri)
+        {
+            type: 'scenery',
+            name: 'monica_cleaning_small_vacuum', x: 2565,
+            offsetY: -161,
+            width: 90,
+            height: 90,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/vacuum_004.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'random_vacuum',
+            x: 2795,
+            offsetY: -160,
+            width: 90,
+            height: 90,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/vacuum_003.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'teri_house',
+            x: 2470,
+            offsetY: -500,
+            width: 500,
+            height: 500,
+            bgcolor: 'transparent',
+            texture: 'src/textures/house/house_001_windows.webp',
+            zIndex: 2
+        },
+
+        // House 3 (Debra — right behind Teri at x: 3150)
+        {
+            type: 'scenery',
+            name: 'brady_vacuum',
+            x: 3066,
+            offsetY: -150,
+            width: 90,
+            height: 90,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/vacuum_001.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'kitchen',
+            x: 3300,
+            offsetY: -143,
+            width: 90,
+            height: 90,
+            bgcolor: 'transparent',
+            texture: 'src/textures/vacuum/kitchen_001.gif',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'debra_house',
+            x: 2970,
+            offsetY: -500,
+            width: 500,
+            height: 500,
+            bgcolor: 'transparent',
+            texture: 'src/textures/house/house_001_windows.webp',
+            zIndex: 2
+        },
+
+        // Room + Video
+        {
+            type: 'video',
+            name: 'VacuumVideo',
+            x: 3670,
+            offsetY: -170,
+            width: 280,
+            videoSrc: 'src/textures/vacuum/vacuum_001.mp4',
+            zIndex: 1
+        },
+        {
+            type: 'scenery',
+            name: 'room',
+            x: 3600,
+            offsetY: -350,
+            width: 370,
+            height: 350,
+            bgcolor: 'transparent',
+            texture: 'src/textures/house/room_001.webp',
+            zIndex: 2
+        },
+
+        // Characters
+        {
+            type: 'entity',
+            name: 'Teri',
+            x: 3150,
+            y: 400,
+            width: 80,
+            height: 140,
+            bgcolor: 'transparent',
+            frames: teri_textures, frameDelay: 200
+        },
+        {
+            type: 'entity',
+            name: 'Joan',
+            x: 3200,
+            y: 400,
+            width: 70,
+            height: 140,
+            bgcolor: 'transparent',
+            frames: joan_textures, frameDelay: 200
+        },
+        {
+            type: 'entity',
+            name: 'Brie',
+            x: 3300,
+            y: 400,
+            width: 80,
+            height: 140,
+            bgcolor: 'transparent',
+            frames: brie_textures, frameDelay: 200
+        }
+    ]
+};
+
+//----//
+
+function clearWorld()
+{
+    let board = ge('gameBoard');
+
+    if (board)
+    {
+        board.innerHTML = '';
+    }
+
+    world = [];
+}
+
+function buildLevel(whichData)
+{
+    clearWorld();
+
+    worldWidth = whichData.worldWidth || 7000;
+    activePlayerName = whichData.activePlayer || 'Teri';
+    ge('gameBoard').style.width = worldWidth + 'px';
+
+    for (let i = 0; i < whichData.items.length; i++)
+    {
+        let item = whichData.items[i];
+        
+        //let spawnY = (item.offsetY !== undefined) ? (groundY + item.offsetY) : item.y;
+
+        let spawnY;
+        if (item.offsetY !== undefined)
+        {
+            spawnY = groundY + item.offsetY;
+        }
+        else
+        {
+            spawnY = item.y;
+        }
+
+        if (item.type === 'obstacle')
+        {
+            spawnObstacle(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture);
+        }
+        else if (item.type === 'scenery')
+        {
+            spawnScenery(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture, item.zIndex);
+        }
+        else if (item.type === 'video')
+        {
+            spawnVideo(item.name, item.x, spawnY, item.width, item.videoSrc, item.zIndex);
+        }
+        else if (item.type === 'entity')
+        {
+            //let startTex = (item.frames && item.frames.length > 0) ? item.frames[0] : item.texture;
+
+            let startTex;
+
+            if (item.frames && item.frames.length > 0)
+            {
+                startTex = item.frames[0];
+            }
+            else
+            {
+                startTex = item.texture;
+            }
+
+            spawnEntity(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, startTex);
+
+            if (item.frames)
+            {
+                preloadTextures(item.frames);
+                let idx = fibn(world, item.name);
+
+                if (idx !== -1)
+                {
+                    world[idx].anim = {
+                        frames: item.frames,
+                        frameIndex: 0,
+                        tick: 0,
+                        frameDelay: item.frameDelay || 200,
+                        isPlaying: true
+                    };
+                }
+            }
+        }
+    }
+
+    // Snap camera to player immediately
+    let startPlayer = getActivePlayer();
+
+    if (startPlayer)
+    {
+        let startPos = computeCameraTargetForPlayer(startPlayer, camera.zoom);
+        camera.x = startPos.x;
+        camera.y = startPos.y;
+        camera.targetX = startPos.x;
+        camera.targetY = startPos.y;
+    }
+
+    // Switch music automatically if audio is already unlocked
+    if (whichData.musicId && musicStarted === true)
+    {
+        playMusicById(whichData.musicId);
+    }
+}
+
+function loadLevel(whichFilePath)
+{
+    if (ge('levelScript'))
+    {
+        ge('levelScript').remove();
+    }
+
+    let script = ce('script');
+    script.id = 'levelScript';
+    script.onload = function()
+    {
+        buildLevel(levelData);
+    };
+
+    script.src = whichFilePath;
+    document.getElementsByTagName('head')[0].append(script);
+}
+
 //----//
 
 // ===
 // MUSIC SYSTEM
 // ===
 
-// Create a new Audio object
-const bgm = new Audio('src/songs/Where_The_Map_Ends.mp3');
-
-// Set loop to true so the track repeats continuously
-bgm.loop = true;
-
-// Set a reasonable volume (0.0 to 1.0)
-bgm.volume = 0.03;
-
-// Function to start music safely after a user gesture
-function startBackgroundMusic()
-{
-    if (bgm.paused)
+let musicTracks = [
     {
-        bgm.play().catch(error => {
-            console.log("Audio playback failed:", error);
-        });
+        id: 'village',
+        zone: 'town',
+        src: 'src/songs/Where_The_Map_Ends.mp3',
+        volume: 0.7,
+        audio: null
+    },
+    {
+        id: 'quest_epic',
+        zone: 'overworld',
+        src: 'src/songs/Toward_the_Final_Crest.mp3',
+        volume: 0.8,
+        audio: null
+    },
+    {
+        id: 'dark_woods',
+        zone: 'forest',
+        src: 'src/songs/Where_the_Giants_Sleep.mp3',
+        volume: 0.85,
+        audio: null
+    }
+];
+
+let activeTrackIndex = -1;
+let musicStarted = false;
+
+function initMusicSystem()
+{
+    for (let i = 0; i < musicTracks.length; i++)
+    {
+        let track = musicTracks[i];
+        track.audio = new Audio(encodeURI(track.src));
+        track.audio.loop = true;
+        track.audio.volume = track.volume;
     }
 }
 
-// Trigger playback on the first user interaction (e.g., keypress or click)
-window.addEventListener('keydown', startBackgroundMusic, { once: true });
+function playMusicById(whichId)
+{
+    for (let i = 0; i < musicTracks.length; i++)
+    {
+        let track = musicTracks[i];
 
-window.addEventListener('click', startBackgroundMusic, { once: true });
+        if (track.id === whichId)
+        {
+            if (activeTrackIndex === i) return;
 
-// Pause or reset when game state changes
-function pauseMusic() {
-    bgm.pause();
+            if (activeTrackIndex !== -1)
+            {
+                musicTracks[activeTrackIndex].audio.pause();
+                musicTracks[activeTrackIndex].audio.currentTime = 0;
+            }
+
+            let playAttempt = track.audio.play();
+
+            if (playAttempt !== undefined)
+            {
+                playAttempt.catch(function(err)
+                {
+                    console.log('Audio blocked or missing:', track.src, err);
+                });
+            }
+
+            activeTrackIndex = i;
+            return;
+        }
+    }
+
+    console.log('No track found with id:', whichId);
 }
 
-function restartMusic() {
-    bgm.pause();
-    bgm.currentTime = 0;
-    bgm.play();
+function unlockAudioOnFirstInput()
+{
+    if (musicStarted === false)
+    {
+        musicStarted = true;
+        playMusicById('dark_woods');
+    }
 }
 
 //----//
@@ -233,7 +604,7 @@ function restartMusic() {
 // ===
 function setEntityTexture(whichName, whichTexture, whichWidth, whichHeight)
 {
-    let index = fibn(world, whichName);
+    let index = fi(whichName);
 
     if (index === -1)
     {
@@ -689,7 +1060,7 @@ function createEntityVisual(data)
         visual.src = data.videoSrc;
         visual.autoplay = true;
         visual.loop = true;
-        visual.muted = false;
+        visual.muted = true;
         visual.playsInline = true;
         visual.volume = 0.03;
         visual.style.objectFit = 'cover';
@@ -704,7 +1075,8 @@ function createEntityVisual(data)
     visual.style.userSelect = 'none';
     visual.style.position = 'absolute';
     visual.style.width = data.width + 'px';
-    visual.style.height = data.height + 'px';
+    // visual.style.height = data.height + 'px';
+    //visual.style.height = data.height ? (data.height + 'px') : 'auto';
     visual.style.zIndex = data.zIndex || 4;
     visual.title = data.name;
 
@@ -1593,13 +1965,14 @@ function makePositionMenu()
     container.append(collidingWithWho);
 }
 
-let teriPosTimer;
+let playerPosTimer;
 
-function getTeriPos()
+/*
+function getPlayerPos()
 {
     let teri = fibn(world, 'Teri');
 
-    teriPosTimer = setInterval(function()
+    playerPosTimer = setInterval(function()
     {
         ge('teriPosDiv').textContent = world[teri].x.toFixed(2) + '\n' + world[teri].y.toFixed(2);
 
@@ -1612,6 +1985,27 @@ function getTeriPos()
             ge('collision_info').textContent = 'You have reached the 5000 mark';
         }
     }, 1 * 1000);
+}
+*/
+
+function getPlayerPos()
+{
+    playerPosTimer = setInterval(function()
+    {
+        let player = getActivePlayer();
+        if (!player) return;
+
+        ge('teriPosDiv').textContent = player.x.toFixed(2) + '\n' + player.y.toFixed(2);
+
+        if (player.x < 5000)
+        {
+            ge('collision_info').textContent = 'There is more to explore to the right';
+        }
+        else
+        {
+            ge('collision_info').textContent = 'You have reached the 5000 mark';
+        }
+    }, 1000);
 }
 
 function gameLoop()
@@ -1789,136 +2183,27 @@ function createGround()
 
 function whenLoaded()
 {
+    initMusicSystem();
+
     groundY = window.innerHeight - 35;
 
     createGameBoard();
     createGround();
     createCameraControls();
-
     makeSfxMenu();
     makePositionMenu();
 
-    // Obstacles
-    spawnObstacle('Crate01', 600, groundY - 80, 80, 20, 'rgb(139, 90, 43)', '');
+    // Build directly from levelData inside this same HTML file
+    buildLevel(levelData);
 
-    spawnObstacle('Platform01', 900, groundY - 100, 180, 25, 'rgb(90, 90, 100)', '');
+    // Later, when you move levelData into levels/level_001.js, swap the line above for:
+    // loadLevel('levels/level_001.js');
 
-    spawnObstacle('Crate02', 1400, groundY - 100, 100, 100, 'rgb(139, 90, 43)', '');
+    getPlayerPos();
 
-    //----//
+    window.addEventListener('click', unlockAudioOnFirstInput);
 
-    // Background Scenery (Non-Physical, Characters walk right in front of these)
-    spawnScenery('vacuum', 2100, groundY - 180, 120, 120, 'transparent', 'src/textures/vacuum/vacuum_001.gif', 1);
-    spawnScenery('monica_cleaning', 2330, groundY - 165, 120, 120, 'transparent', 'src/textures/vacuum/vacuum_002.gif', 1);
-    spawnScenery('joan_house', 2000, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
-
-    //----//
-
-    spawnScenery('monica_cleaning_small_vacuum', 2565, groundY - 161, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_004.gif', 1);
-    spawnScenery('random_vacuum', 2795, groundY - 160, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_003.gif', 1);
-    spawnScenery('teri_house', 2470, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
-
-    //----//
-
-    spawnScenery('brady_vacuum', 3066, groundY - 150, 90, 90, 'transparent', 'src/textures/vacuum/vacuum_001.gif', 1);
-    spawnScenery('kitchen', 3300, groundY - 143, 90, 90, 'transparent', 'src/textures/vacuum/kitchen_001.gif', 1);
-    spawnScenery('debra_house', 2970, groundY - 500, 500, 500, 'transparent', 'src/textures/house/house_001_windows.webp', 2);
-
-    //----//
-
-    spawnVideo('VacuumVideo', 3670, groundY - 170, 280, 'src/textures/vacuum/vacuum_001.mp4', 1);
-    spawnScenery('room', 3600, groundY - 350, 370, 350, 'transparent', 'src/textures/house/room_001.webp', 2);
-
-    //----//
-
-    // ===
-    // CHARACTERS
-    // ===
-
-    // PRELOAD TEXTURES
-
-    preloadTextures(teri_textures);
-    preloadTextures(joan_textures);
-    preloadTextures(brie_textures);
-
-    //----//
-
-    // TERI
-
-    spawnEntity('Teri', 3150, 400, 80, 140, 'transparent', teri_textures[0]);
-
-    let teriIndex = fibn(world, 'Teri');
-
-    if (teriIndex !== -1)
-    {
-        world[teriIndex].anim = {
-            frames: teri_textures,
-            frameIndex: 0,
-            tick: 0,
-            frameDelay: 200, // Higher number = slower animation, lower number = faster
-            isPlaying: true
-        };
-    }
-
-    //----//
-
-    // JOAN
-
-    spawnEntity('Joan', 3200, 400, 70, 140, 'transparent', joan_textures[0]);
-
-    let joanIndex = fibn(world, 'Joan');
-
-    if (joanIndex !== -1)
-    {
-        world[joanIndex].anim = {
-            frames: joan_textures,
-            frameIndex: 0,
-            tick: 0,
-            frameDelay: 200, // Higher number = slower animation, lower number = faster
-            isPlaying: true
-        };
-    }
-
-    //----//
-
-    // BRIE
-
-    spawnEntity('Brie', 3300, 400, 80, 140, 'transparent', brie_textures[0]);
-
-    let brieIndex = fibn(world, 'Brie');
-
-    if (brieIndex !== -1)
-    {
-        world[brieIndex].anim = {
-            frames: brie_textures,
-            frameIndex: 0,
-            tick: 0,
-            frameDelay: 200, // Higher number = slower animation, lower number = faster
-            isPlaying: true
-        };
-    }
-
-    //----//
-
-    getTeriPos();
-
-    //world[fi('Brie')].element.style.outline = '1px solid red';
-
-    //----//
-
-    // Snap camera immediately to activePlayer on frame 1 so there is no initial slide from 0
-    let startPlayer = getActivePlayer();
-
-    if (startPlayer)
-    {
-        let startPos = computeCameraTargetForPlayer(startPlayer, camera.zoom);
-
-        camera.x = startPos.x;
-        camera.y = startPos.y;
-
-        camera.targetX = startPos.x;
-        camera.targetY = startPos.y;
-    }
+    window.addEventListener('keydown', unlockAudioOnFirstInput);
 
     gameLoop();
 }
