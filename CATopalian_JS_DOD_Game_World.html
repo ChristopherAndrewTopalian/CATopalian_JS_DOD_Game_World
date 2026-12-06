@@ -9,6 +9,8 @@
 
 <!-- Control + K, then Control + J to expand every section -->
 
+<!-- Features a 3 Layer Architecture -->
+
 <!DOCTYPE html>
 <html lang='en'>
 <head>
@@ -16,7 +18,7 @@
 <meta charset='UTF-8'>
 <meta name='viewport' content='width=device-width, initial-scale=1.0'>
 
-<link rel = "icon" href = "src/textures/icons/001.png" type = "image/png">
+<link rel="icon" href="src/textures/icons/001.png" type="image/png">
 
 <style>
 
@@ -74,17 +76,20 @@ button:active
 
 function ge(whichId)
 {
-    return document.getElementById(whichId);
+    let result = document.getElementById(whichId);
+    return result;
 }
 
 function ce(whichType)
 {
-    return document.createElement(whichType);
+    let result = document.createElement(whichType);
+    return result;
 }
 
 function ba(whichElement)
 {
-    return document.body.append(whichElement);
+    let result = document.body.append(whichElement);
+    return result;
 }
 
 function fibn(whichArray, whichName)
@@ -99,11 +104,11 @@ function fibn(whichArray, whichName)
     return -1;
 }
 
-function fi(whichName)
+function findIndexById(whichArray, whichId)
 {
-    for (let i = 0; i < world.length; i++)
+    for (let i = 0; i < whichArray.length; i++)
     {
-        if (world[i].name === whichName)
+        if (whichArray[i].id === whichId)
         {
             return i;
         }
@@ -111,17 +116,29 @@ function fi(whichName)
     return -1;
 }
 
+function fi(whichName)
+{
+    return fibn(world, whichName);
+}
+
 // ===
-// WORLD VARIABLES (Single Source of Truth)
+// LAYER 1: DATA (Single Source of Truth - Zero Math, Zero DOM, Zero Audio)
 // ===
 
 let world = [];
+
+let soundQueue = [];
 
 let activePlayerName = 'Teri';
 
 let groundY = 400;
 
 let worldWidth = 7000;
+
+let viewport = {
+    width: 1280,
+    height: 720
+};
 
 let camera = {
     x: 0,
@@ -148,50 +165,68 @@ let zoomPresets = [
 ];
 
 let engineState = {
-    isDragging: false
+    isDragging: false,
+    stepTick: 0,
+    currentMusicId: 'dark_woods'
 };
 
-//----//
+let keys = {
+    w: false,
+    a: false,
+    s: false,
+    d: false,
+    space: false
+};
 
-// ===
-// TEXTURES
-// ===
-
+// Texture Path Tables
 let joan_textures = [
-'src/textures/people/joan/joan_001.webp',
-'src/textures/people/joan/joan_002.webp',
-'src/textures/people/joan/joan_003.webp',
+    'src/textures/people/joan/joan_001.webp',
+    'src/textures/people/joan/joan_002.webp',
+    'src/textures/people/joan/joan_003.webp'
 ];
 
 let teri_textures = [
-'src/textures/people/teri/teri_001.png',
-'src/textures/people/teri/teri_002.png',
-'src/textures/people/teri/teri_003.png',
-'src/textures/people/teri/teri_004.png',
+    'src/textures/people/teri/teri_001.png',
+    'src/textures/people/teri/teri_002.png',
+    'src/textures/people/teri/teri_003.png',
+    'src/textures/people/teri/teri_004.png'
 ];
 
 let brie_textures = [
-'src/textures/people/brie/brie_001.png',
-'src/textures/people/brie/brie_002.png',
-'src/textures/people/brie/brie_003.png',
-'src/textures/people/brie/brie_004.png',
-'src/textures/people/brie/brie_005.png',
+    'src/textures/people/brie/brie_001.png',
+    'src/textures/people/brie/brie_002.png',
+    'src/textures/people/brie/brie_003.png',
+    'src/textures/people/brie/brie_004.png',
+    'src/textures/people/brie/brie_005.png'
 ];
 
-// ===
-// VOICES
-// ===
+// Music Track Table
+let musicTracks = [
+    {
+        id: 'village',
+        zone: 'town',
+        src: 'src/songs/Where_The_Map_Ends.mp3',
+        volume: 0.7,
+        audio: null
+    },
+    {
+        id: 'quest_epic',
+        zone: 'overworld',
+        src: 'src/songs/Toward_the_Final_Crest.mp3',
+        volume: 0.8,
+        audio: null
+    },
+    {
+        id: 'dark_woods',
+        zone: 'forest',
+        src: 'src/songs/Where_the_Giants_Sleep.mp3',
+        volume: 0.85,
+        audio: null
+    }
+];
 
-const voice_001 = new Audio('src/voices/voice_001.mp3');
-
-const voice_002 = new Audio('src/voices/voice_002.mp3');
-
-// ===
-// LEVEL DATA
-// ===
-
-let levelData =
-{
+// Level Data ('var' allows external level files loaded via loadLevel() to overwrite it)
+var levelData = {
     id: 'level_001',
     name: 'Neighborhood Street',
     musicId: 'dark_woods',
@@ -206,7 +241,8 @@ let levelData =
             offsetY: -80,
             width: 80,
             height: 20,
-            bgcolor: 'rgb(139, 90, 43)', texture: ''
+            bgcolor: 'rgb(139, 90, 43)',
+            texture: ''
         },
         {
             type: 'obstacle',
@@ -215,7 +251,8 @@ let levelData =
             offsetY: -100,
             width: 180,
             height: 25,
-            bgcolor: 'rgb(90, 90, 100)', texture: ''
+            bgcolor: 'rgb(90, 90, 100)',
+            texture: ''
         },
         {
             type: 'obstacle',
@@ -224,7 +261,8 @@ let levelData =
             offsetY: -100,
             width: 100,
             height: 100,
-            bgcolor: 'rgb(139, 90, 43)', texture: ''
+            bgcolor: 'rgb(139, 90, 43)',
+            texture: ''
         },
 
         // House 1 (Joan)
@@ -265,7 +303,8 @@ let levelData =
         // House 2 (Teri)
         {
             type: 'scenery',
-            name: 'monica_cleaning_small_vacuum', x: 2565,
+            name: 'monica_cleaning_small_vacuum',
+            x: 2565,
             offsetY: -161,
             width: 90,
             height: 90,
@@ -296,7 +335,7 @@ let levelData =
             zIndex: 2
         },
 
-        // House 3 (Debra — right behind Teri at x: 3150)
+        // House 3 (Debra - right behind Teri at x: 3150)
         {
             type: 'scenery',
             name: 'brady_vacuum',
@@ -362,7 +401,8 @@ let levelData =
             width: 80,
             height: 140,
             bgcolor: 'transparent',
-            frames: teri_textures, frameDelay: 200
+            frames: teri_textures,
+            frameDelay: 200
         },
         {
             type: 'entity',
@@ -372,7 +412,8 @@ let levelData =
             width: 70,
             height: 140,
             bgcolor: 'transparent',
-            frames: joan_textures, frameDelay: 200
+            frames: joan_textures,
+            frameDelay: 200
         },
         {
             type: 'entity',
@@ -382,38 +423,188 @@ let levelData =
             width: 80,
             height: 140,
             bgcolor: 'transparent',
-            frames: brie_textures, frameDelay: 200
+            frames: brie_textures,
+            frameDelay: 200
         }
     ]
 };
 
-//----//
+// ===
+// LAYER 2: SIMULATION (Pure Data & Math - ZERO DOM, ZERO CSS, ZERO AUDIO)
+// ===
 
-function clearWorld()
+// Pure Data Builders (Only push plain objects into world[])
+
+function addWorldData(dataObject)
 {
-    let board = ge('gameBoard');
-
-    if (board)
-    {
-        board.innerHTML = '';
-    }
-
-    world = [];
+    world.push(dataObject);
+    return dataObject;
 }
 
-function buildLevel(whichData)
+function spawnEntityData(name, x, y, width, height, bgcolor, texture)
 {
-    clearWorld();
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 25,
+        hitboxPadY: 10,
+        zIndex: 4,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        friction: 0.82,
+        shields: 100,
+        energy: 100,
+        emotion: 'neutral',
+        contacts: 0,
+        isBullet: false,
+        isStatic: false,
+        hasCollision: true,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0.5,
+        hasGravity: true,
+        isGrounded: false,
+        jumpForce: -14
+    };
+    return addWorldData(data);
+}
 
-    worldWidth = whichData.worldWidth || 7000;
-    activePlayerName = whichData.activePlayer || 'Teri';
-    ge('gameBoard').style.width = worldWidth + 'px';
+function spawnObstacleData(name, x, y, width, height, bgcolor, texture)
+{
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: 4,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: true,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    return addWorldData(data);
+}
+
+function spawnSceneryData(name, x, y, width, height, bgcolor, texture, zIndex)
+{
+    let finalZ = 2;
+    if (zIndex !== undefined)
+    {
+        finalZ = zIndex;
+    }
+
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        height: height,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: finalZ,
+        bgcolor: bgcolor,
+        texture: texture,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: false,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    return addWorldData(data);
+}
+
+function spawnVideoData(name, x, y, width, videoSrc, zIndex)
+{
+    let finalZ = 1;
+    if (zIndex !== undefined)
+    {
+        finalZ = zIndex;
+    }
+
+    let data = {
+        name: name,
+        id: name,
+        width: width,
+        hitboxPadX: 0,
+        hitboxPadY: 0,
+        zIndex: finalZ,
+        bgcolor: 'rgb(0, 0, 0)',
+        texture: '',
+        videoSrc: videoSrc,
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        contacts: 0,
+        isBullet: false,
+        isStatic: true,
+        hasCollision: false,
+        isBeingDragged: false,
+        life: 0,
+        gravity: 0,
+        hasGravity: false,
+        isGrounded: false
+    };
+    return addWorldData(data);
+}
+
+function buildLevelData(whichData)
+{
+    world = [];
+    soundQueue = [];
+
+    if (whichData.worldWidth !== undefined)
+    {
+        worldWidth = whichData.worldWidth;
+    }
+    else
+    {
+        worldWidth = 7000;
+    }
+
+    if (whichData.activePlayer !== undefined)
+    {
+        activePlayerName = whichData.activePlayer;
+    }
+    else
+    {
+        activePlayerName = 'Teri';
+    }
+
+    if (whichData.musicId !== undefined)
+    {
+        engineState.currentMusicId = whichData.musicId;
+    }
 
     for (let i = 0; i < whichData.items.length; i++)
     {
         let item = whichData.items[i];
-        
-        //let spawnY = (item.offsetY !== undefined) ? (groundY + item.offsetY) : item.y;
 
         let spawnY;
         if (item.offsetY !== undefined)
@@ -427,22 +618,19 @@ function buildLevel(whichData)
 
         if (item.type === 'obstacle')
         {
-            spawnObstacle(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture);
+            spawnObstacleData(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture);
         }
         else if (item.type === 'scenery')
         {
-            spawnScenery(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture, item.zIndex);
+            spawnSceneryData(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, item.texture, item.zIndex);
         }
         else if (item.type === 'video')
         {
-            spawnVideo(item.name, item.x, spawnY, item.width, item.videoSrc, item.zIndex);
+            spawnVideoData(item.name, item.x, spawnY, item.width, item.videoSrc, item.zIndex);
         }
         else if (item.type === 'entity')
         {
-            //let startTex = (item.frames && item.frames.length > 0) ? item.frames[0] : item.texture;
-
             let startTex;
-
             if (item.frames && item.frames.length > 0)
             {
                 startTex = item.frames[0];
@@ -452,28 +640,28 @@ function buildLevel(whichData)
                 startTex = item.texture;
             }
 
-            spawnEntity(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, startTex);
+            let created = spawnEntityData(item.name, item.x, spawnY, item.width, item.height, item.bgcolor, startTex);
 
             if (item.frames)
             {
-                preloadTextures(item.frames);
-                let idx = fibn(world, item.name);
-
-                if (idx !== -1)
+                let delay = 200;
+                if (item.frameDelay !== undefined)
                 {
-                    world[idx].anim = {
-                        frames: item.frames,
-                        frameIndex: 0,
-                        tick: 0,
-                        frameDelay: item.frameDelay || 200,
-                        isPlaying: true
-                    };
+                    delay = item.frameDelay;
                 }
+
+                created.anim = {
+                    frames: item.frames,
+                    frameIndex: 0,
+                    tick: 0,
+                    frameDelay: delay,
+                    isPlaying: true
+                };
             }
         }
     }
 
-    // Snap camera to player immediately
+    // Snap camera math immediately onto the active player
     let startPlayer = getActivePlayer();
 
     if (startPlayer)
@@ -484,223 +672,9 @@ function buildLevel(whichData)
         camera.targetX = startPos.x;
         camera.targetY = startPos.y;
     }
-
-    // Switch music automatically if audio is already unlocked
-    if (whichData.musicId && musicStarted === true)
-    {
-        playMusicById(whichData.musicId);
-    }
 }
 
-function loadLevel(whichFilePath)
-{
-    if (ge('levelScript'))
-    {
-        ge('levelScript').remove();
-    }
-
-    let script = ce('script');
-    script.id = 'levelScript';
-    script.onload = function()
-    {
-        buildLevel(levelData);
-    };
-
-    script.src = whichFilePath;
-    document.getElementsByTagName('head')[0].append(script);
-}
-
-//----//
-
-// ===
-// MUSIC SYSTEM
-// ===
-
-let musicTracks = [
-    {
-        id: 'village',
-        zone: 'town',
-        src: 'src/songs/Where_The_Map_Ends.mp3',
-        volume: 0.7,
-        audio: null
-    },
-    {
-        id: 'quest_epic',
-        zone: 'overworld',
-        src: 'src/songs/Toward_the_Final_Crest.mp3',
-        volume: 0.8,
-        audio: null
-    },
-    {
-        id: 'dark_woods',
-        zone: 'forest',
-        src: 'src/songs/Where_the_Giants_Sleep.mp3',
-        volume: 0.85,
-        audio: null
-    }
-];
-
-let activeTrackIndex = -1;
-let musicStarted = false;
-
-function initMusicSystem()
-{
-    for (let i = 0; i < musicTracks.length; i++)
-    {
-        let track = musicTracks[i];
-        track.audio = new Audio(encodeURI(track.src));
-        track.audio.loop = true;
-        track.audio.volume = track.volume;
-    }
-}
-
-function playMusicById(whichId)
-{
-    for (let i = 0; i < musicTracks.length; i++)
-    {
-        let track = musicTracks[i];
-
-        if (track.id === whichId)
-        {
-            if (activeTrackIndex === i) return;
-
-            if (activeTrackIndex !== -1)
-            {
-                musicTracks[activeTrackIndex].audio.pause();
-                musicTracks[activeTrackIndex].audio.currentTime = 0;
-            }
-
-            let playAttempt = track.audio.play();
-
-            if (playAttempt !== undefined)
-            {
-                playAttempt.catch(function(err)
-                {
-                    console.log('Audio blocked or missing:', track.src, err);
-                });
-            }
-
-            activeTrackIndex = i;
-            return;
-        }
-    }
-
-    console.log('No track found with id:', whichId);
-}
-
-function unlockAudioOnFirstInput()
-{
-    if (musicStarted === false)
-    {
-        musicStarted = true;
-        playMusicById('dark_woods');
-    }
-}
-
-//----//
-
-// ===
-// TEXTURE SETTER (Single Source of Truth)
-// ===
-function setEntityTexture(whichName, whichTexture, whichWidth, whichHeight)
-{
-    let index = fi(whichName);
-
-    if (index === -1)
-    {
-        return;
-    }
-
-    let entity = world[index];
-    entity.texture = whichTexture;
-
-    // if new dimensions are passed, keep the character's feet planted on the ground
-    if (whichWidth && whichHeight)
-    {
-        let heightDifference = entity.height - whichHeight;
-        entity.y += heightDifference;
-        entity.width = whichWidth;
-        entity.height = whichHeight;
-    }
-}
-
-//----//
-
-// ===
-// ANIMATION SYSTEM
-// ===
-
-function animationSystem()
-{
-    for (let i = 0; i < world.length; i++)
-    {
-        let entity = world[i];
-
-        if (!entity.anim || entity.anim.isPlaying === false)
-        {
-            continue;
-        }
-
-        let frames = entity.anim.frames;
-
-        if (!frames || frames.length === 0)
-        {
-            continue;
-        }
-
-        entity.anim.tick += 1;
-
-        // Advance to the next frame every 'frameDelay' game ticks (e.g., 8 ticks = ~7.5 FPS animation)
-        if (entity.anim.tick >= entity.anim.frameDelay)
-        {
-            entity.anim.tick = 0;
-            entity.anim.frameIndex = (entity.anim.frameIndex + 1) % frames.length;
-
-            let currentFrame = frames[entity.anim.frameIndex];
-
-            // Format A: Plain array of image path strings
-            if (typeof currentFrame === 'string')
-            {
-                entity.texture = currentFrame;
-            }
-            // Format B: Future array of objects { texture, width, height }
-            else if (typeof currentFrame === 'object')
-            {
-                entity.texture = currentFrame.texture;
-
-                if (currentFrame.width)
-                {
-                    entity.width = currentFrame.width;
-                }
-
-                if (currentFrame.height && currentFrame.height !== entity.height)
-                {
-                    // Keep feet anchored to the floor when frame height changes
-                    entity.y += (entity.height - currentFrame.height);
-                    entity.height = currentFrame.height;
-                }
-            }
-        }
-    }
-}
-
-function preloadTextures(whichArray)
-{
-    for (let i = 0; i < whichArray.length; i++)
-    {
-        let img = new Image();
-        let item = whichArray[i];
-
-        if (typeof item === 'string')
-        {
-            img.src = item;
-        }
-        else if (typeof item === 'object' && item.texture)
-        {
-            img.src = item.texture;
-        }
-    }
-}
+// Pure Helpers & State Mutators
 
 function getActivePlayer()
 {
@@ -714,427 +688,28 @@ function getActivePlayer()
     return world[playerIndex];
 }
 
-//-------------//
-
-// ===
-// SOUND
-// ===
-
-function playSound(whichSound)
+function setEntityTexture(whichName, whichTexture, whichWidth, whichHeight)
 {
-    // Reset track to start so it can overlap if clicked rapidly
-    whichSound.volume = 0.15;
-    whichSound.currentTime = 0; 
-    whichSound.play();
-}
+    let index = fi(whichName);
 
-// sound.js
-
-let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-function playTone(frequency, duration, waveType, volume, detune, attackTime, releaseTime, panValue)
-{
-    let oscillator = audioCtx.createOscillator();
-    oscillator.type = waveType;
-    oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
-    oscillator.detune.setValueAtTime(detune, audioCtx.currentTime);
-
-    let gainNode = audioCtx.createGain();
-    let pannerNode = audioCtx.createStereoPanner();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(pannerNode);
-    pannerNode.connect(audioCtx.destination);
-
-    let durationInSeconds = duration / 1000;
-
-    // THE ENVELOPE (Attack, Sustain, Release)
-    gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-    gainNode.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + attackTime);
-    gainNode.gain.setValueAtTime(volume, audioCtx.currentTime + durationInSeconds - releaseTime);
-    gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + durationInSeconds);
-
-    pannerNode.pan.setValueAtTime(panValue, audioCtx.currentTime);
-
-    oscillator.start(audioCtx.currentTime);
-    oscillator.stop(audioCtx.currentTime + durationInSeconds);
-}
-
-function clickSound()
-{
-    playTone(
-        500,     // frequency
-        100,     // duration
-        'sine',  // waveType
-        0.01,    // volume
-        0,       // detune
-        0.01,    // attackTime
-        0.1,     // releaseTime
-        0.0      // panValue -0.5 is left
-    );
-}
-
-function hoverSound()
-{
-    playTone(
-        100,     // frequency
-        100,     // duration
-        'sine',  // waveType
-        0.02,    // volume
-        0,       // detune
-        0.01,    // attackTime
-        0.01,    // releaseTime
-        0.0      // panValue -0.5 is left
-    );
-}
-
-/*
-function jumpSound()
-{
-    playTone(
-        150,     // frequency
-        100,     // duration
-        'saw',  // waveType
-        0.05,    // volume
-        0,       // detune
-        0.001,    // attackTime
-        0.001,     // releaseTime
-        0.0      // panValue -0.5 is left
-    );
-}
-*/
-
-function jumpSound()
-{
-    if (audioCtx.state === 'suspended')
-    {
-        audioCtx.resume();
-    }
-
-    let now = audioCtx.currentTime;
-    let oscillator = audioCtx.createOscillator();
-    let gainNode = audioCtx.createGain();
-
-    // 'square' gives a classic 8-bit NES Mario sound; 'triangle' is softer and smoother
-    oscillator.type = 'square';
-    oscillator.frequency.setValueAtTime(220, now);
-    oscillator.frequency.exponentialRampToValueAtTime(580, now + 0.14);
-
-    gainNode.gain.setValueAtTime(0.02, now);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-
-    oscillator.start(now);
-    oscillator.stop(now + 0.16);
-}
-
-//-----//
-
-let stepToggle = false;
-let stepTick = 0;
-
-function stepSound()
-{
-    if (audioCtx.state === 'suspended')
-    {
-        audioCtx.resume();
-    }
-
-    // Alternate slightly in pitch so left and right steps sound natural instead of robotic
-    let pitch = stepToggle ? 85 : 102;
-    stepToggle = !stepToggle;
-
-    playTone(
-        pitch,    // frequency (low soft thud)
-        60,       // duration in ms
-        'triangle', // softer than 'square', warmer than 'sine'
-        0.03,     // volume
-        0,        // detune
-        0.005,    // attackTime
-        0.04,     // releaseTime
-        0.0       // panValue
-    );
-}
-
-function footstepSystem()
-{
-    let player = getActivePlayer();
-
-    if (!player || player.isBeingDragged === true)
+    if (index === -1)
     {
         return;
     }
 
-    if (player.isGrounded === true && Math.abs(player.vx) > 0.6)
-    {
-        stepTick += 1;
+    let entity = world[index];
+    entity.texture = whichTexture;
 
-        // Play one step every 16 frames (~3.7 steps per second at 60 FPS)
-        if (stepTick >= 16)
-        {
-            stepTick = 0;
-            stepSound();
-        }
-    }
-    else
+    if (whichWidth && whichHeight)
     {
-        // Prime the timer so the first step triggers promptly when starting to walk
-        stepTick = 12;
+        let heightDifference = entity.height - whichHeight;
+        entity.y += heightDifference;
+        entity.width = whichWidth;
+        entity.height = whichHeight;
     }
 }
 
-//-------------//
-
-// === 
-// MOUSE
-// ===
-
-// makeElementDraggable.js (Adapted for Array of Objects + GPU translate3d + Camera Zoom)
-
-function createMouseDownHandler(element, worldEntry, dragState)
-{
-    return function(e)
-    {
-        // Let clicks inside a textarea/input behave normally instead of starting a drag
-        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
-        {
-            return;
-        }
-
-        engineState.isDragging = true;
-        worldEntry.isBeingDragged = true;
-        worldEntry.vx = 0;
-        worldEntry.vy = 0;
-
-        element.style.cursor = 'grabbing';
-
-        e.preventDefault();
-
-        dragState.lastMouseX = e.clientX;
-        dragState.lastMouseY = e.clientY;
-
-        function mouseMoveHandler(e)
-        {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
-            {
-                return;
-            }
-
-            e.preventDefault();
-
-            // Divide screen mouse delta by camera.zoom so dragging stays 1:1 at every zoom level
-            let deltaX = (e.clientX - dragState.lastMouseX) / camera.zoom;
-            let deltaY = (e.clientY - dragState.lastMouseY) / camera.zoom;
-
-            dragState.lastMouseX = e.clientX;
-            dragState.lastMouseY = e.clientY;
-
-            // world updates first, it is the single source of truth
-            worldEntry.x += deltaX;
-            worldEntry.y += deltaY;
-
-            // DOM reflects world coordinates via GPU translate3d
-            element.style.transform = 'translate3d(' + worldEntry.x + 'px, ' + worldEntry.y + 'px, 0)';
-        }
-
-        function mouseUpHandler()
-        {
-            document.removeEventListener('mousemove', mouseMoveHandler);
-            document.removeEventListener('mouseup', mouseUpHandler);
-
-            engineState.isDragging = false;
-            worldEntry.isBeingDragged = false;
-            element.style.cursor = 'grab';
-        }
-
-        document.addEventListener('mousemove', mouseMoveHandler);
-        document.addEventListener('mouseup', mouseUpHandler);
-    };
-}
-
-function makeElementDraggable(element, worldEntry)
-{
-    let dragState = { lastMouseX: 0, lastMouseY: 0 };
-
-    element.style.cursor = 'grab';
-
-    element.addEventListener('mousedown', createMouseDownHandler(element, worldEntry, dragState));
-}
-
-//----//
-
-// ===
-// CONTROLS
-// ===
-
-let keys = {
-    w: false,
-    a: false,
-    s: false,
-    d: false,
-    space: false
-};
-
-window.addEventListener('keydown', function(e)
-{
-    if (e.key === 'w' || e.key === 'W')
-    {
-        keys.w = true;
-    }
-    if (e.key === 'a' || e.key === 'A')
-    {
-        keys.a = true;
-    }
-    if (e.key === 's' || e.key === 'S')
-    {
-        keys.s = true;
-    }
-    if (e.key === 'd' || e.key === 'D')
-    {
-        keys.d = true;
-    }
-    if (e.key === ' ')
-    {
-        keys.space = true;
-        //playSound(voice_001);
-    }
-
-    if (e.key === '=' || e.key === '+')
-    {
-        zoomInCamera();
-    }
-    if (e.key === '-' || e.key === '_')
-    {
-        zoomOutCamera();
-    }
-
-    if (e.key === 'c' || e.key === 'C')
-    {
-        toggleCameraMode();
-    }
-    if (e.key === 'z' || e.key === 'Z')
-    {
-        cycleCameraZoom();
-    }
-});
-
-window.addEventListener('keyup', function(e)
-{
-    if (e.key === 'w' || e.key === 'W')
-    {
-        keys.w = false;
-    }
-    if (e.key === 'a' || e.key === 'A')
-    {
-        keys.a = false;
-    }
-    if (e.key === 's' || e.key === 'S')
-    {
-        keys.s = false;
-    }
-    if (e.key === 'd' || e.key === 'D')
-    {
-        keys.d = false;
-    }
-    if (e.key === ' ')
-    {
-        keys.space = false;
-    }
-});
-
-//----//
-
-// ===
-// ENTITY ELEMENT CREATION
-// ===
-
-function createEntityVisual(data)
-{
-    let visual;
-
-    if (data.videoSrc)
-    {
-        visual = ce('video');
-        visual.src = data.videoSrc;
-        visual.autoplay = true;
-        visual.loop = true;
-        visual.muted = true;
-        visual.playsInline = true;
-        visual.volume = 0.03;
-        visual.style.objectFit = 'cover';
-    }
-    else
-    {
-        visual = ce('div');
-    }
-
-    visual.id = data.id;
-    visual.draggable = false; // Prevents browser native ghost-drag on videos/images
-    visual.style.userSelect = 'none';
-    visual.style.position = 'absolute';
-    visual.style.width = data.width + 'px';
-    // visual.style.height = data.height + 'px';
-    //visual.style.height = data.height ? (data.height + 'px') : 'auto';
-    visual.style.zIndex = data.zIndex || 4;
-    visual.title = data.name;
-
-    if (!data.videoSrc)
-    {
-        if (data.texture)
-        {
-            visual.style.backgroundImage = "url('" + data.texture + "')";
-            visual.style.backgroundSize = 'contain';
-            visual.style.backgroundRepeat = 'no-repeat';
-            visual.style.backgroundPosition = 'center bottom';
-            visual.width = data.width + 'px';
-        }
-        else
-        {
-            visual.style.backgroundColor = data.bgcolor;
-        }
-    }
-    else if (data.bgcolor)
-    {
-        visual.style.backgroundColor = data.bgcolor;
-    }
-
-    visual.style.padding = '0px';
-    visual.style.margin = '0px';
-    visual.style.color = 'black';
-    visual.style.textAlign = 'center';
-    visual.style.lineHeight = data.height + 'px';
-    visual.style.left = '0px';
-    visual.style.top = '0px';
-    visual.style.willChange = 'transform';
-
-    ge('gameBoard').append(visual);
-
-    data.element = visual;
-    return visual;
-}
-
-function spawnData(dataObject)
-{
-    world.push(dataObject);
-
-    let visual = createEntityVisual(dataObject);
-
-    if (!dataObject.isBullet)
-    {
-        // Bind directly to dataObject so duplicate names never cross-wire
-        makeElementDraggable(visual, dataObject);
-    }
-
-    return dataObject;
-}
-
-//----//
-
-// ===
-// GAMEPLAY SYSTEMS
-// ===
+// Pure Gameplay & Physics Systems
 
 function playerInputSystem()
 {
@@ -1156,18 +731,11 @@ function playerInputSystem()
         player.vx += accel;
     }
 
-    /*
     if (keys.w && player.isGrounded === true)
     {
         player.vy = player.jumpForce;
         player.isGrounded = false;
-    }
-        */
-    if (keys.w && player.isGrounded === true)
-    {
-        player.vy = player.jumpForce;
-        player.isGrounded = false;
-        jumpSound();
+        soundQueue.push('jump');
     }
 
     if (!keys.w && player.vy < -5)
@@ -1202,11 +770,37 @@ function playerInputSystem()
             contacts: 0,
             isBullet: true,
             isStatic: false,
+            hasCollision: true,
             isBeingDragged: false,
             life: 120
         };
 
-        spawnData(bulletData);
+        addWorldData(bulletData);
+    }
+}
+
+function footstepLogicSystem()
+{
+    let player = getActivePlayer();
+
+    if (!player || player.isBeingDragged === true)
+    {
+        return;
+    }
+
+    if (player.isGrounded === true && Math.abs(player.vx) > 0.6)
+    {
+        engineState.stepTick += 1;
+
+        if (engineState.stepTick >= 16)
+        {
+            engineState.stepTick = 0;
+            soundQueue.push('step');
+        }
+    }
+    else
+    {
+        engineState.stepTick = 12;
     }
 }
 
@@ -1278,39 +872,6 @@ function droneFlightPatternSystem()
     }
 }
 
-function lifecycleSystem()
-{
-    for (let i = world.length - 1; i >= 0; i--)
-    {
-        let entity = world[i];
-
-        if (entity.isBullet)
-        {
-            entity.life--;
-
-            if (entity.life <= 0)
-            {
-                entity.element.remove();
-                world.splice(i, 1);
-            }
-        }
-    }
-}
-
-function movementSystem()
-{
-    for (let i = 0; i < world.length; i++)
-    {
-        if (world[i].isStatic === true || world[i].isBeingDragged === true)
-        {
-            continue;
-        }
-
-        world[i].x += world[i].vx;
-        world[i].y += world[i].vy;
-    }
-}
-
 function gravitySystem()
 {
     for (let i = 0; i < world.length; i++)
@@ -1342,15 +903,33 @@ function frictionSystem()
 
         if (entity.hasGravity === true)
         {
-            let drag = (entity.friction !== undefined) ? entity.friction : 0.82;
+            let drag = 0.82;
+            if (entity.friction !== undefined)
+            {
+                drag = entity.friction;
+            }
+
             entity.vx *= drag;
 
-            // Snap tiny velocity to 0 so entities stop completely instead of creeping forever
             if (Math.abs(entity.vx) < 0.05)
             {
                 entity.vx = 0;
             }
         }
+    }
+}
+
+function movementSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        if (world[i].isStatic === true || world[i].isBeingDragged === true)
+        {
+            continue;
+        }
+
+        world[i].x += world[i].vx;
+        world[i].y += world[i].vy;
     }
 }
 
@@ -1387,7 +966,6 @@ function collisionSystem()
             let e1 = world[i];
             let e2 = world[j];
 
-            // Skip background scenery and non-physical props
             if (e1.hasCollision === false || e2.hasCollision === false)
             {
                 continue;
@@ -1592,21 +1170,86 @@ function boundarySystem()
     }
 }
 
-//----//
+function lifecycleSystem()
+{
+    for (let i = world.length - 1; i >= 0; i--)
+    {
+        let entity = world[i];
 
-// ===
-// CAMERA & ZOOM SYSTEM (2.5D Multi-Level Perspective)
-// ===
+        if (entity.isBullet)
+        {
+            entity.life--;
+
+            if (entity.life <= 0)
+            {
+                // Pure data removal - Layer 3 deletes the matching DOM node automatically
+                world.splice(i, 1);
+            }
+        }
+    }
+}
+
+function animationSystem()
+{
+    for (let i = 0; i < world.length; i++)
+    {
+        let entity = world[i];
+
+        if (!entity.anim || entity.anim.isPlaying === false)
+        {
+            continue;
+        }
+
+        let frames = entity.anim.frames;
+
+        if (!frames || frames.length === 0)
+        {
+            continue;
+        }
+
+        entity.anim.tick += 1;
+
+        if (entity.anim.tick >= entity.anim.frameDelay)
+        {
+            entity.anim.tick = 0;
+            entity.anim.frameIndex = (entity.anim.frameIndex + 1) % frames.length;
+
+            let currentFrame = frames[entity.anim.frameIndex];
+
+            if (typeof currentFrame === 'string')
+            {
+                entity.texture = currentFrame;
+            }
+            else if (typeof currentFrame === 'object')
+            {
+                entity.texture = currentFrame.texture;
+
+                if (currentFrame.width)
+                {
+                    entity.width = currentFrame.width;
+                }
+
+                if (currentFrame.height && currentFrame.height !== entity.height)
+                {
+                    entity.y += (entity.height - currentFrame.height);
+                    entity.height = currentFrame.height;
+                }
+            }
+        }
+    }
+}
+
+// Pure Camera Math (Reads Layer 1, Writes camera - Zero DOM)
 
 function computeCameraTargetForPlayer(whichPlayer, whichZoom)
 {
     let centerX = whichPlayer.x + (whichPlayer.width / 2);
     let centerY = whichPlayer.y + (whichPlayer.height / 2);
 
-    let targetX = (centerX * whichZoom) - (window.innerWidth / 2);
-    let targetY = (centerY * whichZoom) - (window.innerHeight * 0.55);
+    let targetX = (centerX * whichZoom) - (viewport.width / 2);
+    let targetY = (centerY * whichZoom) - (viewport.height * 0.55);
 
-    let maxCamX = (worldWidth * whichZoom) - window.innerWidth;
+    let maxCamX = (worldWidth * whichZoom) - viewport.width;
 
     if (maxCamX < 0)
     {
@@ -1622,7 +1265,7 @@ function computeCameraTargetForPlayer(whichPlayer, whichZoom)
     }
 
     let worldBottom = groundY + 35;
-    let floorCamY = (worldBottom * whichZoom) - window.innerHeight;
+    let floorCamY = (worldBottom * whichZoom) - viewport.height;
 
     if (targetY > floorCamY)
     {
@@ -1634,8 +1277,6 @@ function computeCameraTargetForPlayer(whichPlayer, whichZoom)
 
 function toggleCameraMode()
 {
-    let btn = ge('cameraToggleBtn');
-
     if (camera.mode === 'follow')
     {
         camera.mode = 'stationary';
@@ -1648,29 +1289,27 @@ function toggleCameraMode()
             camera.targetX = locked.x;
             camera.targetY = locked.y;
         }
-
-        if (btn)
-        {
-            btn.textContent = 'Camera: Stationary [C]';
-        }
     }
     else
     {
         camera.mode = 'follow';
-
-        if (btn)
-        {
-            btn.textContent = 'Camera: Follow [C]';
-        }
     }
 }
 
-function cycleCameraZoom()
+function setCameraZoomIndex(whichIndex)
 {
-    camera.zoomIndex = (camera.zoomIndex + 1) % zoomPresets.length;
+    if (whichIndex < 0)
+    {
+        whichIndex = 0;
+    }
+    if (whichIndex >= zoomPresets.length)
+    {
+        whichIndex = zoomPresets.length - 1;
+    }
+
+    camera.zoomIndex = whichIndex;
 
     let preset = zoomPresets[camera.zoomIndex];
-
     camera.targetZoom = preset.value;
 
     if (camera.mode === 'stationary')
@@ -1684,16 +1323,25 @@ function cycleCameraZoom()
             camera.targetY = locked.y;
         }
     }
-
-    let zoomBtn = ge('cameraZoomBtn');
-
-    if (zoomBtn)
-    {
-        zoomBtn.textContent = 'Zoom: ' + preset.label;
-    }
 }
 
-function cameraSystem()
+function cycleCameraZoom()
+{
+    let nextIndex = (camera.zoomIndex + 1) % zoomPresets.length;
+    setCameraZoomIndex(nextIndex);
+}
+
+function zoomInCamera()
+{
+    setCameraZoomIndex(camera.zoomIndex - 1);
+}
+
+function zoomOutCamera()
+{
+    setCameraZoomIndex(camera.zoomIndex + 1);
+}
+
+function cameraMathSystem()
 {
     if (camera.mode === 'follow' && engineState.isDragging === false)
     {
@@ -1710,7 +1358,552 @@ function cameraSystem()
     camera.x += (camera.targetX - camera.x) * 0.1;
     camera.y += (camera.targetY - camera.y) * 0.1;
     camera.zoom += (camera.targetZoom - camera.zoom) * 0.1;
+}
 
+// ===
+// LAYER 3: INTERFACE (DOM Renderer, Audio Output & Inputs - ZERO PHYSICS)
+// ===
+
+// Private DOM registry: maps entity.id -> { element, lastTexture, lastWidth, lastHeight }
+let visualRegistry = {};
+
+let hudCache = {
+    mode: '',
+    zoomIndex: -1,
+    posText: '',
+    infoText: ''
+};
+
+// Audio Hardware & Playback
+
+const voice_001 = new Audio('src/voices/voice_001.mp3');
+const voice_002 = new Audio('src/voices/voice_002.mp3');
+
+let activeTrackIndex = -1;
+let musicStarted = false;
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let stepToggle = false;
+
+function initMusicSystem()
+{
+    for (let i = 0; i < musicTracks.length; i++)
+    {
+        let track = musicTracks[i];
+        track.audio = new Audio(encodeURI(track.src));
+        track.audio.loop = true;
+        track.audio.volume = track.volume;
+    }
+}
+
+function playMusicById(whichId)
+{
+    for (let i = 0; i < musicTracks.length; i++)
+    {
+        let track = musicTracks[i];
+
+        if (track.id === whichId)
+        {
+            if (activeTrackIndex === i) return;
+
+            if (activeTrackIndex !== -1)
+            {
+                musicTracks[activeTrackIndex].audio.pause();
+                musicTracks[activeTrackIndex].audio.currentTime = 0;
+            }
+
+            let playAttempt = track.audio.play();
+
+            if (playAttempt !== undefined)
+            {
+                playAttempt.catch(function(err)
+                {
+                    console.log('Audio blocked or missing:', track.src, err);
+                });
+            }
+
+            activeTrackIndex = i;
+            return;
+        }
+    }
+
+    console.log('No track found with id:', whichId);
+}
+
+function unlockAudioOnFirstInput()
+{
+    if (audioCtx.state === 'suspended')
+    {
+        audioCtx.resume();
+    }
+
+    if (musicStarted === false)
+    {
+        musicStarted = true;
+        playMusicById(engineState.currentMusicId);
+    }
+}
+
+function playSound(whichSound)
+{
+    whichSound.volume = 0.15;
+    whichSound.currentTime = 0;
+    whichSound.play();
+}
+
+function playTone(frequency, duration, waveType, volume, detune, attackTime, releaseTime, panValue)
+{
+    if (audioCtx.state === 'suspended')
+    {
+        audioCtx.resume();
+    }
+
+    let oscillator = audioCtx.createOscillator();
+    oscillator.type = waveType;
+    oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+    oscillator.detune.setValueAtTime(detune, audioCtx.currentTime);
+
+    let gainNode = audioCtx.createGain();
+    let pannerNode = audioCtx.createStereoPanner();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(pannerNode);
+    pannerNode.connect(audioCtx.destination);
+
+    let durationInSeconds = duration / 1000;
+
+    gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + attackTime);
+    gainNode.gain.setValueAtTime(volume, audioCtx.currentTime + durationInSeconds - releaseTime);
+    gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + durationInSeconds);
+
+    pannerNode.pan.setValueAtTime(panValue, audioCtx.currentTime);
+
+    oscillator.start(audioCtx.currentTime);
+    oscillator.stop(audioCtx.currentTime + durationInSeconds);
+}
+
+function clickSound()
+{
+    playTone(500, 100, 'sine', 0.01, 0, 0.01, 0.1, 0.0);
+}
+
+function hoverSound()
+{
+    playTone(100, 100, 'sine', 0.02, 0, 0.01, 0.01, 0.0);
+}
+
+function jumpSound()
+{
+    if (audioCtx.state === 'suspended')
+    {
+        audioCtx.resume();
+    }
+
+    let now = audioCtx.currentTime;
+    let oscillator = audioCtx.createOscillator();
+    let gainNode = audioCtx.createGain();
+
+    oscillator.type = 'square';
+    oscillator.frequency.setValueAtTime(220, now);
+    oscillator.frequency.exponentialRampToValueAtTime(580, now + 0.14);
+
+    gainNode.gain.setValueAtTime(0.02, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start(now);
+    oscillator.stop(now + 0.16);
+}
+
+function stepSound()
+{
+    let pitch;
+    if (stepToggle)
+    {
+        pitch = 85;
+    }
+    else
+    {
+        pitch = 102;
+    }
+    stepToggle = !stepToggle;
+
+    playTone(pitch, 60, 'triangle', 0.03, 0, 0.005, 0.04, 0.0);
+}
+
+function audioOutputSystem()
+{
+    for (let i = 0; i < soundQueue.length; i++)
+    {
+        let cue = soundQueue[i];
+
+        if (cue === 'jump')
+        {
+            jumpSound();
+        }
+        else if (cue === 'step')
+        {
+            stepSound();
+        }
+    }
+
+    soundQueue = [];
+}
+
+// Texture Preloading & Level Script Loader
+
+function preloadTextures(whichArray)
+{
+    for (let i = 0; i < whichArray.length; i++)
+    {
+        let img = new Image();
+        let item = whichArray[i];
+
+        if (typeof item === 'string')
+        {
+            img.src = item;
+        }
+        else if (typeof item === 'object' && item.texture)
+        {
+            img.src = item.texture;
+        }
+    }
+}
+
+function preloadLevelAssets(whichData)
+{
+    for (let i = 0; i < whichData.items.length; i++)
+    {
+        let item = whichData.items[i];
+
+        if (item.frames)
+        {
+            preloadTextures(item.frames);
+        }
+    }
+}
+
+function startLevel(whichData)
+{
+    buildLevelData(whichData);
+    preloadLevelAssets(whichData);
+
+    let board = ge('gameBoard');
+    if (board)
+    {
+        board.style.width = worldWidth + 'px';
+    }
+
+    syncEntityVisuals();
+    renderCamera();
+    renderHud();
+
+    if (musicStarted === true && engineState.currentMusicId)
+    {
+        playMusicById(engineState.currentMusicId);
+    }
+}
+
+function loadLevel(whichFilePath)
+{
+    if (ge('levelScript'))
+    {
+        ge('levelScript').remove();
+    }
+
+    let script = ce('script');
+    script.id = 'levelScript';
+    script.onload = function()
+    {
+        startLevel(levelData);
+    };
+
+    script.src = whichFilePath;
+    document.getElementsByTagName('head')[0].append(script);
+}
+
+// Input Listeners (Only Write to Layer 1 Data)
+
+function bindKeyboardInputs()
+{
+    window.addEventListener('keydown', function(e)
+    {
+        if (e.key === 'w' || e.key === 'W')
+        {
+            keys.w = true;
+        }
+        if (e.key === 'a' || e.key === 'A')
+        {
+            keys.a = true;
+        }
+        if (e.key === 's' || e.key === 'S')
+        {
+            keys.s = true;
+        }
+        if (e.key === 'd' || e.key === 'D')
+        {
+            keys.d = true;
+        }
+        if (e.key === ' ')
+        {
+            keys.space = true;
+        }
+
+        if (e.key === '=' || e.key === '+')
+        {
+            zoomInCamera();
+        }
+        if (e.key === '-' || e.key === '_')
+        {
+            zoomOutCamera();
+        }
+        if (e.key === 'c' || e.key === 'C')
+        {
+            toggleCameraMode();
+        }
+        if (e.key === 'z' || e.key === 'Z')
+        {
+            cycleCameraZoom();
+        }
+    });
+
+    window.addEventListener('keyup', function(e)
+    {
+        if (e.key === 'w' || e.key === 'W')
+        {
+            keys.w = false;
+        }
+        if (e.key === 'a' || e.key === 'A')
+        {
+            keys.a = false;
+        }
+        if (e.key === 's' || e.key === 'S')
+        {
+            keys.s = false;
+        }
+        if (e.key === 'd' || e.key === 'D')
+        {
+            keys.d = false;
+        }
+        if (e.key === ' ')
+        {
+            keys.space = false;
+        }
+    });
+}
+
+function makeElementDraggable(element, entityId)
+{
+    let dragState = {
+        lastMouseX: 0,
+        lastMouseY: 0
+    };
+
+    element.style.cursor = 'grab';
+
+    element.addEventListener('mousedown', function(e)
+    {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')
+        {
+            return;
+        }
+
+        let idx = findIndexById(world, entityId);
+        if (idx === -1)
+        {
+            return;
+        }
+
+        let worldEntry = world[idx];
+
+        engineState.isDragging = true;
+        worldEntry.isBeingDragged = true;
+        worldEntry.vx = 0;
+        worldEntry.vy = 0;
+
+        element.style.cursor = 'grabbing';
+        e.preventDefault();
+
+        dragState.lastMouseX = e.clientX;
+        dragState.lastMouseY = e.clientY;
+
+        function mouseMoveHandler(moveEvent)
+        {
+            if (moveEvent.target.tagName === 'TEXTAREA' || moveEvent.target.tagName === 'INPUT')
+            {
+                return;
+            }
+
+            moveEvent.preventDefault();
+
+            let deltaX = (moveEvent.clientX - dragState.lastMouseX) / camera.zoom;
+            let deltaY = (moveEvent.clientY - dragState.lastMouseY) / camera.zoom;
+
+            dragState.lastMouseX = moveEvent.clientX;
+            dragState.lastMouseY = moveEvent.clientY;
+
+            // Only mutate Layer 1 data - syncEntityVisuals() paints the DOM automatically
+            worldEntry.x += deltaX;
+            worldEntry.y += deltaY;
+        }
+
+        function mouseUpHandler()
+        {
+            document.removeEventListener('mousemove', mouseMoveHandler);
+            document.removeEventListener('mouseup', mouseUpHandler);
+
+            engineState.isDragging = false;
+            worldEntry.isBeingDragged = false;
+            element.style.cursor = 'grab';
+        }
+
+        document.addEventListener('mousemove', mouseMoveHandler);
+        document.addEventListener('mouseup', mouseUpHandler);
+    });
+}
+
+// DOM Creation & Automatic World-to-DOM Synchronization
+
+function createEntityDom(data)
+{
+    let visual;
+
+    if (data.videoSrc)
+    {
+        visual = ce('video');
+        visual.src = data.videoSrc;
+        visual.autoplay = true;
+        visual.loop = true;
+        visual.muted = true;
+        visual.playsInline = true;
+        visual.volume = 0.03;
+        visual.style.objectFit = 'cover';
+    }
+    else
+    {
+        visual = ce('div');
+    }
+
+    visual.id = data.id;
+    visual.draggable = false;
+    visual.style.userSelect = 'none';
+    visual.style.position = 'absolute';
+    visual.style.width = data.width + 'px';
+
+    if (data.height !== undefined)
+    {
+        visual.style.height = data.height + 'px';
+        visual.style.lineHeight = data.height + 'px';
+    }
+    else
+    {
+        visual.style.height = 'auto';
+    }
+
+    visual.style.zIndex = data.zIndex || 4;
+    visual.title = data.name;
+
+    if (!data.videoSrc)
+    {
+        if (data.texture)
+        {
+            visual.style.backgroundImage = "url('" + data.texture + "')";
+            visual.style.backgroundSize = 'contain';
+            visual.style.backgroundRepeat = 'no-repeat';
+            visual.style.backgroundPosition = 'center bottom';
+        }
+        else
+        {
+            visual.style.backgroundColor = data.bgcolor;
+        }
+    }
+    else if (data.bgcolor)
+    {
+        visual.style.backgroundColor = data.bgcolor;
+    }
+
+    visual.style.padding = '0px';
+    visual.style.margin = '0px';
+    visual.style.color = 'black';
+    visual.style.textAlign = 'center';
+    visual.style.left = '0px';
+    visual.style.top = '0px';
+    visual.style.willChange = 'transform';
+
+    ge('gameBoard').append(visual);
+
+    if (!data.isBullet)
+    {
+        makeElementDraggable(visual, data.id);
+    }
+
+    return visual;
+}
+
+function syncEntityVisuals()
+{
+    let activeIds = {};
+
+    // Create missing DOM nodes and update existing ones from pure Layer 1 data
+    for (let i = 0; i < world.length; i++)
+    {
+        let data = world[i];
+        activeIds[data.id] = true;
+
+        let reg = visualRegistry[data.id];
+
+        if (!reg)
+        {
+            let el = createEntityDom(data);
+            reg = {
+                element: el,
+                lastTexture: data.texture,
+                lastWidth: data.width,
+                lastHeight: data.height
+            };
+            visualRegistry[data.id] = reg;
+        }
+
+        reg.element.style.transform = 'translate3d(' + data.x + 'px, ' + data.y + 'px, 0)';
+
+        if (data.texture && data.texture !== reg.lastTexture)
+        {
+            reg.element.style.backgroundImage = "url('" + data.texture + "')";
+            reg.lastTexture = data.texture;
+        }
+
+        if (data.width !== reg.lastWidth)
+        {
+            reg.element.style.width = data.width + 'px';
+            reg.lastWidth = data.width;
+        }
+
+        if (data.height !== undefined && data.height !== reg.lastHeight)
+        {
+            reg.element.style.height = data.height + 'px';
+            reg.lastHeight = data.height;
+        }
+    }
+
+    // Automatically clean up DOM nodes for any entity removed from world[]
+    let existingIds = Object.keys(visualRegistry);
+
+    for (let i = 0; i < existingIds.length; i++)
+    {
+        let id = existingIds[i];
+
+        if (!activeIds[id])
+        {
+            visualRegistry[id].element.remove();
+            delete visualRegistry[id];
+        }
+    }
+}
+
+function renderCamera()
+{
     let renderCamX = Math.round(camera.x);
     let renderCamY = Math.round(camera.y);
 
@@ -1728,10 +1921,8 @@ function cameraSystem()
     if (ground)
     {
         let screenGroundY = (groundY * camera.zoom) - renderCamY;
-
         let grassTop = Math.round(screenGroundY - (15 * camera.zoom));
-
-        let grassHeight = Math.max(50, window.innerHeight - grassTop);
+        let grassHeight = Math.max(50, viewport.height - grassTop);
 
         ground.style.top = grassTop + 'px';
         ground.style.height = grassHeight + 'px';
@@ -1740,11 +1931,103 @@ function cameraSystem()
     }
 }
 
-//----//
+function renderHud()
+{
+    // Sync Camera Mode Button
+    if (hudCache.mode !== camera.mode)
+    {
+        hudCache.mode = camera.mode;
+        let modeBtn = ge('cameraToggleBtn');
 
-// ===
-// INTERFACE & WORLD SETUP
-// ===
+        if (modeBtn)
+        {
+            if (camera.mode === 'stationary')
+            {
+                modeBtn.textContent = 'Camera: Stationary [C]';
+            }
+            else
+            {
+                modeBtn.textContent = 'Camera: Follow [C]';
+            }
+        }
+    }
+
+    // Sync Zoom Preset Button
+    if (hudCache.zoomIndex !== camera.zoomIndex)
+    {
+        hudCache.zoomIndex = camera.zoomIndex;
+        let zoomBtn = ge('cameraZoomBtn');
+
+        if (zoomBtn)
+        {
+            zoomBtn.textContent = 'Zoom: ' + zoomPresets[camera.zoomIndex].label;
+        }
+    }
+
+    // Sync Active Player Coordinates & Zone Info (Replaces setInterval)
+    let player = getActivePlayer();
+
+    if (player)
+    {
+        let posText = player.x.toFixed(2) + '\n' + player.y.toFixed(2);
+
+        if (hudCache.posText !== posText)
+        {
+            hudCache.posText = posText;
+            ge('teriPosDiv').textContent = posText;
+        }
+
+        let infoText;
+        if (player.x < 5000)
+        {
+            infoText = 'There is more to explore to the right';
+        }
+        else
+        {
+            infoText = 'You have reached the 5000 mark';
+        }
+
+        if (hudCache.infoText !== infoText)
+        {
+            hudCache.infoText = infoText;
+            ge('collision_info').textContent = infoText;
+        }
+    }
+}
+
+// Static Interface Builders
+
+function createGameBoard()
+{
+    let gameBoard = ce('div');
+    gameBoard.id = 'gameBoard';
+    gameBoard.style.position = 'absolute';
+    gameBoard.style.top = '0px';
+    gameBoard.style.left = '0px';
+    gameBoard.style.width = worldWidth + 'px';
+    gameBoard.style.height = '100vh';
+    gameBoard.style.transformOrigin = '0px 0px';
+    gameBoard.style.willChange = 'transform';
+    gameBoard.style.zIndex = 5;
+    ba(gameBoard);
+}
+
+function createGround()
+{
+    let ground = ce('div');
+    ground.id = 'ground';
+    ground.style.width = '100%';
+    ground.style.height = '50px';
+    ground.style.position = 'fixed';
+    ground.style.left = '0px';
+    ground.style.top = (viewport.height - 50) + 'px';
+    ground.style.zIndex = 1;
+    ground.style.backgroundColor = 'rgb(20, 28, 16)';
+    ground.style.backgroundImage = "url('src/textures/ground/grass.webp')";
+    ground.style.backgroundRepeat = 'repeat-x';
+    ground.style.backgroundSize = 'auto 50px';
+    ba(ground);
+}
 
 function makeSfxMenu()
 {
@@ -1776,8 +2059,6 @@ function makeSfxMenu()
     container.append(voice002Btn);
 }
 
-//----//
-
 function createCameraControls()
 {
     let cameraContainer = ce('div');
@@ -1790,7 +2071,6 @@ function createCameraControls()
     cameraContainer.style.zIndex = 100;
     ba(cameraContainer);
 
-    // Follow / Stationary Toggle Button
     let modeBtn = ce('button');
     modeBtn.id = 'cameraToggleBtn';
     modeBtn.textContent = 'Camera: Follow [C]';
@@ -1806,7 +2086,6 @@ function createCameraControls()
     };
     cameraContainer.append(modeBtn);
 
-    // Zoom Out (-) Button
     let zoomOutBtn = ce('button');
     zoomOutBtn.id = 'zoomOutBtn';
     zoomOutBtn.textContent = ' - ';
@@ -1823,25 +2102,22 @@ function createCameraControls()
     };
     cameraContainer.append(zoomOutBtn);
 
-    // Current Zoom Readout Button (Clicking resets to Medium 1.0x)
-    let zoomCyleBtn = ce('button');
-    zoomCyleBtn.id = 'cameraZoomBtn';
-    zoomCyleBtn.textContent = 'Zoom: 1.0x';
-    zoomCyleBtn.title = 'Click to Reset Zoom to 1.0x';
-    zoomCyleBtn.onmouseover = function()
+    let zoomCycleBtn = ce('button');
+    zoomCycleBtn.id = 'cameraZoomBtn';
+    zoomCycleBtn.textContent = 'Zoom: 2.50x';
+    zoomCycleBtn.title = 'Click to Cycle Zoom [Z]';
+    zoomCycleBtn.onmouseover = function()
     {
         hoverSound();
     };
-    zoomCyleBtn.onclick = function()
+    zoomCycleBtn.onclick = function()
     {
         clickSound();
         cycleCameraZoom();
-        //setCameraZoomIndex(4);
-        zoomCyleBtn.blur();
+        zoomCycleBtn.blur();
     };
-    cameraContainer.append(zoomCyleBtn);
+    cameraContainer.append(zoomCycleBtn);
 
-    // Zoom In (+) Button
     let zoomInBtn = ce('button');
     zoomInBtn.id = 'zoomInBtn';
     zoomInBtn.textContent = ' + ';
@@ -1857,89 +2133,6 @@ function createCameraControls()
         zoomInBtn.blur();
     };
     cameraContainer.append(zoomInBtn);
-}
-
-function setCameraZoomIndex(whichIndex)
-{
-    // Clamp between 0 (Ultra-Close-Up 3.0x) and the last preset (Far 0.65x)
-    if (whichIndex < 0)
-    {
-        whichIndex = 0;
-    }
-    if (whichIndex >= zoomPresets.length)
-    {
-        whichIndex = zoomPresets.length - 1;
-    }
-
-    camera.zoomIndex = whichIndex;
-
-    let preset = zoomPresets[camera.zoomIndex];
-
-    camera.targetZoom = preset.value;
-
-    // Re-center stationary tripod for the new zoom level if stationary
-    if (camera.mode === 'stationary')
-    {
-        let player = getActivePlayer();
-
-        if (player)
-        {
-            let locked = computeCameraTargetForPlayer(player, camera.targetZoom);
-            camera.targetX = locked.x;
-            camera.targetY = locked.y;
-        }
-    }
-
-    let zoomLabel = ge('cameraZoomBtn');
-
-    if (zoomLabel)
-    {
-        zoomLabel.textContent = 'Zoom: ' + preset.label;
-    }
-}
-
-function zoomInCamera()
-{
-    setCameraZoomIndex(camera.zoomIndex - 1);
-}
-
-function zoomOutCamera()
-{
-    setCameraZoomIndex(camera.zoomIndex + 1);
-}
-
-//----//
-
-// ===
-// VISUALS
-// ===
-
-function updateVisuals()
-{
-    for (let i = 0; i < world.length; i++)
-    {
-        let data = world[i];
-
-        data.element.style.transform = 'translate3d(' + data.x + 'px, ' + data.y + 'px, 0)';
-
-        if (data.texture && data.texture !== data.lastTexture)
-        {
-            data.element.style.backgroundImage = "url('" + data.texture + "')";
-            data.lastTexture = data.texture;
-        }
-
-        if (data.width !== data.lastWidth)
-        {
-            data.element.style.width = data.width + 'px';
-            data.lastWidth = data.width;
-        }
-
-        if (data.height !== data.lastHeight)
-        {
-            data.element.style.height = data.height + 'px';
-            data.lastHeight = data.height;
-        }
-    }
 }
 
 function makePositionMenu()
@@ -1965,53 +2158,15 @@ function makePositionMenu()
     container.append(collidingWithWho);
 }
 
-let playerPosTimer;
-
-/*
-function getPlayerPos()
-{
-    let teri = fibn(world, 'Teri');
-
-    playerPosTimer = setInterval(function()
-    {
-        ge('teriPosDiv').textContent = world[teri].x.toFixed(2) + '\n' + world[teri].y.toFixed(2);
-
-        if (world[teri].x < 5000)
-        {
-            ge('collision_info').textContent = 'There is more to explore to the right';
-        }
-        else
-        {
-            ge('collision_info').textContent = 'You have reached the 5000 mark';
-        }
-    }, 1 * 1000);
-}
-*/
-
-function getPlayerPos()
-{
-    playerPosTimer = setInterval(function()
-    {
-        let player = getActivePlayer();
-        if (!player) return;
-
-        ge('teriPosDiv').textContent = player.x.toFixed(2) + '\n' + player.y.toFixed(2);
-
-        if (player.x < 5000)
-        {
-            ge('collision_info').textContent = 'There is more to explore to the right';
-        }
-        else
-        {
-            ge('collision_info').textContent = 'You have reached the 5000 mark';
-        }
-    }, 1000);
-}
+// ===
+// MAIN ONE-WAY GAME LOOP (Layer 2 Simulation -> Layer 3 Interface)
+// ===
 
 function gameLoop()
 {
+    // LAYER 2: Pure Simulation
     playerInputSystem();
-    footstepSystem();
+    footstepLogicSystem();
     droneFlightPatternSystem();
     gravitySystem();
     frictionSystem();
@@ -2021,171 +2176,30 @@ function gameLoop()
     boundarySystem();
     lifecycleSystem();
     animationSystem();
-    updateVisuals();
-    cameraSystem();
+    cameraMathSystem();
+
+    // LAYER 3: Pure Output
+    syncEntityVisuals();
+    renderCamera();
+    renderHud();
+    audioOutputSystem();
 
     requestAnimationFrame(gameLoop);
 }
 
-function createGameBoard()
+function updateViewportSize()
 {
-    let gameBoard = ce('div');
-    gameBoard.id = 'gameBoard';
-    gameBoard.style.position = 'absolute';
-    gameBoard.style.top = '0px';
-    gameBoard.style.left = '0px';
-    gameBoard.style.width = worldWidth + 'px';
-    gameBoard.style.height = '100vh';
-    gameBoard.style.transformOrigin = '0px 0px';
-    gameBoard.style.willChange = 'transform';
-    gameBoard.style.zIndex = 5;
-    ba(gameBoard);
-}
-
-function spawnEntity(name, x, y, width, height, bgcolor, texture)
-{
-    let data = {
-        name: name,
-        id: name,
-        width: width,
-        height: height,
-        hitboxPadX: 25,
-        hitboxPadY: 10,
-        zIndex: 4,
-        bgcolor: bgcolor,
-        texture: texture,
-        x: x,
-        y: y,
-        vx: 0,
-        vy: 0,
-        friction: 0.82,
-        shields: 100,
-        energy: 100,
-        emotion: 'neutral',
-        contacts: 0,
-        isBullet: false,
-        isStatic: false,
-        hasCollision: true,
-        isBeingDragged: false,
-        life: 0,
-        gravity: 0.5,
-        hasGravity: true,
-        isGrounded: false,
-        jumpForce: -14
-    };
-    spawnData(data);
-}
-
-function spawnObstacle(name, x, y, width, height, bgcolor, texture)
-{
-    let data = {
-        name: name,
-        id: name,
-        width: width,
-        height: height,
-        hitboxPadX: 0,
-        hitboxPadY: 0,
-        zIndex: 4,
-        bgcolor: bgcolor,
-        texture: texture,
-        x: x,
-        y: y,
-        vx: 0,
-        vy: 0,
-        contacts: 0,
-        isBullet: false,
-        isStatic: true,
-        hasCollision: true,
-        isBeingDragged: false,
-        life: 0,
-        gravity: 0,
-        hasGravity: false,
-        isGrounded: false
-    };
-    spawnData(data);
-}
-
-function spawnScenery(name, x, y, width, height, bgcolor, texture, zIndex)
-{
-    let data = {
-        name: name,
-        id: name,
-        width: width,
-        height: height,
-        hitboxPadX: 0,
-        hitboxPadY: 0,
-        zIndex: zIndex || 2,
-        bgcolor: bgcolor,
-        texture: texture,
-        x: x,
-        y: y,
-        vx: 0,
-        vy: 0,
-        contacts: 0,
-        isBullet: false,
-        isStatic: true,
-        hasCollision: false,
-        isBeingDragged: false,
-        life: 0,
-        gravity: 0,
-        hasGravity: false,
-        isGrounded: false
-    };
-    spawnData(data);
-}
-
-function spawnVideo(name, x, y, width, videoSrc, zIndex)
-{
-    let data = {
-        name: name,
-        id: name,
-        width: width,
-        //height: height,
-        hitboxPadX: 0,
-        hitboxPadY: 0,
-        zIndex: zIndex || 1,
-        bgcolor: 'rgb(0, 0, 0)',
-        texture: '',
-        videoSrc: videoSrc,
-        x: x,
-        y: y,
-        vx: 0,
-        vy: 0,
-        contacts: 0,
-        isBullet: false,
-        isStatic: true,
-        hasCollision: false,
-        isBeingDragged: false,
-        life: 0,
-        gravity: 0,
-        hasGravity: false,
-        isGrounded: false
-    };
-    spawnData(data);
-}
-
-function createGround()
-{
-    let ground = ce('div');
-    ground.id = 'ground';
-    ground.style.width = '100%';
-    ground.style.height = '50px';
-    ground.style.position = 'fixed';
-    ground.style.left = '0px';
-    ground.style.top = (window.innerHeight - 50) + 'px';
-    ground.style.zIndex = 1;
-    ground.style.backgroundColor = 'rgb(20, 28, 16)';
-    ground.style.backgroundImage = "url('src/textures/ground/grass.webp')";
-    ground.style.backgroundRepeat = 'repeat-x';
-    ground.style.backgroundSize = 'auto 50px';
-    ba(ground);
+    viewport.width = window.innerWidth;
+    viewport.height = window.innerHeight;
 }
 
 function whenLoaded()
 {
-    initMusicSystem();
+    updateViewportSize();
+    groundY = viewport.height - 35;
 
-    groundY = window.innerHeight - 35;
+    initMusicSystem();
+    bindKeyboardInputs();
 
     createGameBoard();
     createGround();
@@ -2193,26 +2207,20 @@ function whenLoaded()
     makeSfxMenu();
     makePositionMenu();
 
-    // Build directly from levelData inside this same HTML file
-    buildLevel(levelData);
+    // Build initial level (swap for loadLevel('levels/level_001.js') when externalized)
+    startLevel(levelData);
 
-    // Later, when you move levelData into levels/level_001.js, swap the line above for:
-    // loadLevel('levels/level_001.js');
-
-    getPlayerPos();
-
+    window.addEventListener('resize', updateViewportSize);
     window.addEventListener('click', unlockAudioOnFirstInput);
-
     window.addEventListener('keydown', unlockAudioOnFirstInput);
 
     gameLoop();
 }
 
 </script>
-
 </head>
 
-<body onload = "whenLoaded();">
+<body onload="whenLoaded();">
 
 </body>
 
