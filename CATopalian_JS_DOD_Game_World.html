@@ -12,11 +12,12 @@
 <!-- Features a 3 Layer Architecture -->
 
 <!DOCTYPE html>
-<html lang='en'>
+<html lang = 'en'>
 <head>
 <title> CATopalian JS DOD Game World </title>
-<meta charset='UTF-8'>
-<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+
+<meta charset = 'UTF-8'>
+<meta name = 'viewport' content = 'width=device-width, initial-scale=1.0'>
 
 <link rel="icon" href="src/textures/icons/001.png" type="image/png">
 
@@ -1039,11 +1040,11 @@ function stateMachineSystem()
         // Update Facing Direction from Horizontal Velocity
         if (entity.vx > 0.2)
         {
-            entity.facing = 'right';
+            entity.facing = 'left';
         }
         else if (entity.vx < -0.2)
         {
-            entity.facing = 'left';
+            entity.facing = 'right';
         }
 
         // Compute Motion State Purely from Physics
